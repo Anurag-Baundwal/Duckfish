@@ -19,6 +19,7 @@
 #include "tune.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <map>
 #include <optional>
@@ -58,12 +59,16 @@ void Tune::make_option(OptionsMap* opts, const string& n, int v, const SetRange&
     opts->add(n, Option(v, r(v).first, r(v).second, on_tune));
     LastOption = &((*opts)[n]);
 
-    // Print formatted parameters, ready to be copy-pasted in Fishtest
-    std::cout << n << ","                                  //
-              << v << ","                                  //
-              << r(v).first << ","                         //
-              << r(v).second << ","                        //
-              << (r(v).second - r(v).first) / 20.0 << ","  //
+    // Print formatted parameters, ready to be copy-pasted in OpenBench. The
+    // final perturbation c_end is a fifth of the value, twice Stockfish's usual
+    // (a twentieth of the default range), so that the values can move further;
+    // a twentieth of the range where that is larger (ranges around zero).
+    const double cEnd = std::max(std::abs(v) / 5.0, (r(v).second - r(v).first) / 20.0);
+    std::cout << n << ", int, "      //
+              << v << ", "           //
+              << r(v).first << ", "  //
+              << r(v).second << ", " //
+              << cEnd << ", "        //
               << "0.0020" << std::endl;
 }
 

@@ -19,151 +19,152 @@
 #ifndef SEARCHPARAMS_H_INCLUDED
 #define SEARCHPARAMS_H_INCLUDED
 
-// Search, move ordering and time management parameters
+// Search, move ordering and time management parameters. The ones that are not
+// constexpr are UCI options for an SPSA tune (see the TUNE() calls in search.cpp).
 
 namespace Stockfish::SearchParams {
 
 // Late move reductions
-constexpr int LmrTable           = 2872;
-constexpr int LmrNotImproving    = 197;
-constexpr int LmrBase            = 948;
-constexpr int LmrPvNode          = 512;
-constexpr int LmrTtPv            = 929;
-constexpr int LmrTtPvDec         = 3023;
-constexpr int LmrTtPvDecPv       = 1004;
-constexpr int LmrTtPvDecAlpha    = 885;
-constexpr int LmrTtPvDecDepth    = 816;
-constexpr int LmrTtPvDecCut      = 940;
-constexpr int LmrOffset          = 697;
-constexpr int LmrCorrDiv         = 26310;
-constexpr int LmrCutNode         = 4026;
-constexpr int LmrCutNoTtMove     = 933;
-constexpr int LmrTtCapture       = 1079;
-constexpr int LmrCutoffCnt       = 264;
-constexpr int LmrCutoffCnt2      = 1095;
-constexpr int LmrCutoffAllNode   = 1138;
-constexpr int LmrTtMove          = 2179;
-constexpr int LmrStatScoreDiv    = 439;
-constexpr int LmrStatMain        = 2252;
-constexpr int LmrStatCont0       = 1126;
-constexpr int LmrStatCont1       = 1093;
-constexpr int LmrStatCapture     = 873;
-constexpr int LmrAllNode         = 276;
-constexpr int LmrDeeperMargin    = 53;
-constexpr int LmrShallowerMargin = 8;
-constexpr int LmrNoTtMoveFull    = 1127;
-constexpr int LmrFullDepthR1     = 5234;
-constexpr int LmrFullDepthR2     = 5487;
-constexpr int LmrHistDiv         = 3000;
+inline int    LmrTable           = 2872;
+inline int    LmrNotImproving    = 197;
+inline int    LmrBase            = 948;
+inline int    LmrPvNode          = 512;
+inline int    LmrTtPv            = 929;
+inline int    LmrTtPvDec         = 3023;
+inline int    LmrTtPvDecPv       = 1004;
+inline int    LmrTtPvDecAlpha    = 885;
+inline int    LmrTtPvDecDepth    = 816;
+inline int    LmrTtPvDecCut      = 940;
+inline int    LmrOffset          = 697;
+inline int    LmrCorrDiv         = 26310;
+inline int    LmrCutNode         = 4026;
+inline int    LmrCutNoTtMove     = 933;
+inline int    LmrTtCapture       = 1079;
+inline int    LmrCutoffCnt       = 264;
+inline int    LmrCutoffCnt2      = 1095;
+inline int    LmrCutoffAllNode   = 1138;
+inline int    LmrTtMove          = 2179;
+inline int    LmrStatScoreDiv    = 439;
+inline int    LmrStatMain        = 2252;
+inline int    LmrStatCont0       = 1126;
+inline int    LmrStatCont1       = 1093;
+inline int    LmrStatCapture     = 873;
+inline int    LmrAllNode         = 276;
+inline int    LmrDeeperMargin    = 53;
+inline int    LmrShallowerMargin = 8;
+inline int    LmrNoTtMoveFull    = 1127;
+inline int    LmrFullDepthR1     = 5234;
+inline int    LmrFullDepthR2     = 5487;
+inline int    LmrHistDiv         = 3000;
 
 // Pruning
-constexpr int RazorMargin        = 358;
-constexpr int RfpMargin          = 110;
-constexpr int RfpImproving       = 32;
-constexpr int NmpMargin          = 403;
-constexpr int NmpDepth           = 12;
-constexpr int NmpImproving       = 47;
-constexpr int NmpPriorFailHigh   = 50;
-constexpr int NmpBaseR           = 7;
-constexpr int NmpEvalDiv         = 259;
-constexpr int ProbCutMargin      = 222;
-constexpr int ProbCutImproving   = 64;
-constexpr int SmallProbCutMargin = 425;
-constexpr int LmpBase            = 12;
-constexpr int LmpDepth           = 4096;
-constexpr int DcBase             = 1536;
-constexpr int DcDepth            = 512;
-constexpr int DcImproving        = 1024;
-constexpr int DcCapture          = 4096;
-constexpr int DcHist             = 256;
+inline int    RazorMargin        = 358;
+inline int    RfpMargin          = 110;
+inline int    RfpImproving       = 32;
+inline int    NmpMargin          = 403;
+inline int    NmpDepth           = 12;
+inline int    NmpImproving       = 47;
+inline int    NmpPriorFailHigh   = 50;
+inline int    NmpBaseR           = 7;
+inline int    NmpEvalDiv         = 259;
+inline int    ProbCutMargin      = 222;
+inline int    ProbCutImproving   = 64;
+inline int    SmallProbCutMargin = 425;
+inline int    LmpBase            = 12;
+inline int    LmpDepth           = 4096;
+inline int    DcBase             = 1536;
+inline int    DcDepth            = 512;
+inline int    DcImproving        = 1024;
+inline int    DcCapture          = 4096;
+inline int    DcHist             = 256;
 
 // Refutation pruning also at PV nodes from this duck square of a piece move on (0 = off)
 constexpr int RefutPv = 2;
 
 // Futility and SEE pruning of captures and quiet moves
-constexpr int CaptFutBase   = 241;
-constexpr int CaptFutDepth  = 247;
-constexpr int CaptFutHist   = 134;
-constexpr int CaptSeeDepth  = 177;
-constexpr int CaptSeeHist   = 34;
-constexpr int ContHistPrune = 4136;
-constexpr int LmrMainHist   = 69;
-constexpr int QuietFutBase  = 158;
-constexpr int QuietFutDepth = 133;
-constexpr int QuietFutAlpha = 93;
-constexpr int QuietSee      = 23;
-constexpr int HindsightEval = 174;
-constexpr int OwMargin      = 17;
+inline int    CaptFutBase   = 241;
+inline int    CaptFutDepth  = 247;
+inline int    CaptFutHist   = 134;
+inline int    CaptSeeDepth  = 177;
+inline int    CaptSeeHist   = 34;
+inline int    ContHistPrune = 4136;
+inline int    LmrMainHist   = 69;
+inline int    QuietFutBase  = 158;
+inline int    QuietFutDepth = 133;
+inline int    QuietFutAlpha = 93;
+inline int    QuietSee      = 23;
+inline int    HindsightEval = 174;
+inline int    OwMargin      = 17;
 
 // Singular extensions
-constexpr int SeBetaMargin      = 59;
-constexpr int SeBetaTtPv        = 66;
-constexpr int SeDoubleBase      = -2;
-constexpr int SeDoublePv        = 204;
-constexpr int SeDoubleNoCapture = 152;
-constexpr int SeTripleBase      = 70;
-constexpr int SeTriplePv        = 279;
-constexpr int SeTripleNoCapture = 188;
-constexpr int SeTripleTtPv      = 81;
+inline int    SeBetaMargin      = 59;
+inline int    SeBetaTtPv        = 66;
+inline int    SeDoubleBase      = -2;
+inline int    SeDoublePv        = 204;
+inline int    SeDoubleNoCapture = 152;
+inline int    SeTripleBase      = 70;
+inline int    SeTriplePv        = 279;
+inline int    SeTripleNoCapture = 188;
+inline int    SeTripleTtPv      = 81;
 
 // Aspiration windows and optimism
-constexpr int AspDelta          = 15;
-constexpr int AspMssDiv         = 10193;
-constexpr int AspGrowth         = 47;
-constexpr int OptimismScoreMult = 456;
-constexpr int OptimismScoreDiv  = 85;
+inline int    AspDelta          = 15;
+inline int    AspMssDiv         = 10193;
+inline int    AspGrowth         = 47;
+inline int    OptimismScoreMult = 456;
+inline int    OptimismScoreDiv  = 85;
 
 // Correction history
-constexpr int CorrPawnWeight    = 13806;
-constexpr int CorrMinorWeight   = 9512;
-constexpr int CorrNonPawnWeight = 11615;
-constexpr int CorrContWeight    = 7885;
-constexpr int CorrCont6Weight   = 6307;
-constexpr int CorrBonus         = 1061;
+inline int    CorrPawnWeight    = 13806;
+inline int    CorrMinorWeight   = 9512;
+inline int    CorrNonPawnWeight = 11615;
+inline int    CorrContWeight    = 7885;
+inline int    CorrCont6Weight   = 6307;
+inline int    CorrBonus         = 1061;
 
 // Quiescence search
-constexpr int QsFutBase  = 294;
-constexpr int QsSee      = 74;
-constexpr int QsStandPat = 430;
+inline int    QsFutBase  = 294;
+inline int    QsSee      = 74;
+inline int    QsStandPat = 430;
 
 // Constant added to the output of a standalone network
 constexpr int EvalBias = -29;
 
 // History updates
-constexpr int HistBonusMult    = 133;
-constexpr int HistBonusOffset  = 81;
-constexpr int HistBonusMax     = 1487;
-constexpr int HistBonusTtMove  = 364;
-constexpr int HistMalusMult    = 968;
-constexpr int HistMalusOffset  = 235;
-constexpr int HistMalusMax     = 2244;
-constexpr int HistQuietBonus   = 899;
-constexpr int HistQuietMalus   = 1159;
-constexpr int HistMalusDecay   = 921;
-constexpr int HistCaptureBonus = 1427;
-constexpr int HistCaptureMalus = 1489;
-constexpr int HistEarlyMalus   = 713;
-constexpr int HistDuckBonus    = 1024;
-constexpr int HistDuckMalus    = 1024;
-constexpr int HistDuckSqBonus  = 512;
-constexpr int HistDuckSqMalus  = 512;
-constexpr int MpDuckSqHist     = 1024;
-constexpr int HistTtCutBonus   = 131;
-constexpr int HistTtCutMalus   = 2210;
-constexpr int HistEvalDiff     = 11;
+inline int    HistBonusMult    = 133;
+inline int    HistBonusOffset  = 81;
+inline int    HistBonusMax     = 1487;
+inline int    HistBonusTtMove  = 364;
+inline int    HistMalusMult    = 968;
+inline int    HistMalusOffset  = 235;
+inline int    HistMalusMax     = 2244;
+inline int    HistQuietBonus   = 899;
+inline int    HistQuietMalus   = 1159;
+inline int    HistMalusDecay   = 921;
+inline int    HistCaptureBonus = 1427;
+inline int    HistCaptureMalus = 1489;
+inline int    HistEarlyMalus   = 713;
+inline int    HistDuckBonus    = 1024;
+inline int    HistDuckMalus    = 1024;
+inline int    HistDuckSqBonus  = 512;
+inline int    HistDuckSqMalus  = 512;
+inline int    MpDuckSqHist     = 1024;
+inline int    HistTtCutBonus   = 131;
+inline int    HistTtCutMalus   = 2210;
+inline int    HistEvalDiff     = 11;
 
 // Move picker
-constexpr int MpGoodQuiet         = -14000;
-constexpr int MpDuckRestPenalty   = 16000;
-constexpr int MpNeutralPenalty    = 2000;
+inline int    MpGoodQuiet         = -14000;
+inline int    MpDuckRestPenalty   = 16000;
+inline int    MpNeutralPenalty    = 2000;
 constexpr int NeutralMaxDepth     = 8;
-constexpr int MpCaptureSeeDiv     = 18;
-constexpr int MpCapturePieceValue = 7;
-constexpr int MpThreat            = 20;
-constexpr int MpCheckBonus        = 16384;
-constexpr int MpCheckSee          = 75;
-constexpr int DuckKillerBonus     = 4000;
-constexpr int DuckPrevBonus       = 2000;
+inline int    MpCaptureSeeDiv     = 18;
+inline int    MpCapturePieceValue = 7;
+inline int    MpThreat            = 20;
+inline int    MpCheckBonus        = 16384;
+inline int    MpCheckSee          = 75;
+inline int    DuckKillerBonus     = 4000;
+inline int    DuckPrevBonus       = 2000;
 
 // Time management (see timeman.cpp and iterative_deepening())
 constexpr int TmOptScale = 500;
