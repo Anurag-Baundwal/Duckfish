@@ -619,7 +619,7 @@ void dot4(const std::int16_t* a, const std::int16_t (*w)[2 * L1], std::int32_t* 
 #endif
 }
 
-#if defined(USE_AVX2)
+#if defined(USE_AVX2) || (defined(USE_NEON) && USE_NEON >= 8)
 // Indices of the 8 pairs (of 8 packed in a mask) with a non-zero value
 struct NnzTable {
     alignas(16) std::uint16_t idx[256][8];
@@ -695,6 +695,7 @@ void sparse_dot(const std::int16_t* a, const std::int16_t* w, std::int32_t* out)
     }
     #endif
 
+    #if defined(USE_AVX2)
     alignas(16) std::uint16_t nnz[L1 / 2 + 8];
     int                       count = 0;
     const __m256i             zero  = _mm256_setzero_si256();
@@ -726,6 +727,44 @@ void sparse_dot(const std::int16_t* a, const std::int16_t* w, std::int32_t* out)
     }
     for (int q = 0; q < NV; ++q)
         _mm256_storeu_si256(reinterpret_cast<__m256i*>(out) + q, acc[q]);
+    #else
+    alignas(16) std::uint16_t  nnz[L1 / 2 + 8];
+    int                        count   = 0;
+    static const std::uint32_t Bits[4] = {1, 2, 4, 8};
+    const uint32x4_t           bits    = vld1q_u32(Bits);
+    const std::uint32_t*       pairs   = reinterpret_cast<const std::uint32_t*>(a);
+    for (int k = 0; k < L1 / 16; ++k)
+    {
+        const uint32x4_t v0 = vld1q_u32(pairs + 8 * k);
+        const uint32x4_t v1 = vld1q_u32(pairs + 8 * k + 4);
+        const unsigned   m  = vaddvq_u32(vandq_u32(vtstq_u32(v0, v0), bits))
+                         | vaddvq_u32(vandq_u32(vtstq_u32(v1, v1), bits)) << 4;
+        vst1q_u16(nnz + count,
+                  vaddq_u16(vld1q_u16(nnzTable.idx[m]), vdupq_n_u16(std::uint16_t(8 * k))));
+        count += __builtin_popcount(m);
+    }
+
+    // 4 outputs per register of 8 weights (2 per output): the products are
+    // summed pairwise at the end
+    int32x4_t lo[2 * NV], hi[2 * NV];
+    for (int q = 0; q < 2 * NV; ++q)
+        lo[q] = hi[q] = vdupq_n_s32(0);
+    const std::int32_t* a32 = reinterpret_cast<const std::int32_t*>(a);
+    for (int i = 0; i < count; ++i)
+    {
+        const int           c  = nnz[i];
+        const int16x8_t     b  = vreinterpretq_s16_s32(vdupq_n_s32(a32[c]));
+        const std::int16_t* wc = w + c * NV * 16;
+        for (int q = 0; q < 2 * NV; ++q)
+        {
+            const int16x8_t wq = vld1q_s16(wc + 8 * q);
+            lo[q]              = vmlal_s16(lo[q], vget_low_s16(b), vget_low_s16(wq));
+            hi[q]              = vmlal_high_s16(hi[q], b, wq);
+        }
+    }
+    for (int q = 0; q < 2 * NV; ++q)
+        vst1q_s32(out + 4 * q, vpaddq_s32(lo[q], hi[q]));
+    #endif
 }
 #endif
 
@@ -1006,7 +1045,7 @@ Value evaluate(const Position& pos) {
         std::int32_t      sums[MaxL2];
         alignas(32) float a3[MaxL3];
         int               j = 0;
-#if defined(USE_AVX2)
+#if defined(USE_AVX2) || (defined(USE_NEON) && USE_NEON >= 8)
         if (net->sparseHead)
         {
             switch (net->l2 / 8)
