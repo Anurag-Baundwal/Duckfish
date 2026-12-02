@@ -1500,9 +1500,11 @@ Value Search::Worker::search(
                 int tripleMargin = SeTripleBase + SeTriplePv * PvNode
                                  - SeTripleNoCapture * !ttCapture + SeTripleTtPv * ss->ttPv
                                  - corrValAdj - (ss->ply > rootDepth) * 43;
+                int quadMargin = tripleMargin + SeQuadMargin;
 
-                extension =
-                  1 + (value < singularBeta - doubleMargin) + (value < singularBeta - tripleMargin);
+                extension = 1 + (value < singularBeta - doubleMargin)
+                          + (value < singularBeta - tripleMargin)
+                          + (!ttCapture && value < singularBeta - quadMargin);
 
                 depth++;
             }

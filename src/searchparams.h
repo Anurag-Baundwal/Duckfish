@@ -105,6 +105,7 @@ constexpr int SeTripleBase      = 70;
 constexpr int SeTriplePv        = 279;
 constexpr int SeTripleNoCapture = 188;
 constexpr int SeTripleTtPv      = 81;
+constexpr int SeQuadMargin      = 250;  // added to the triple margin, quiet tt moves only
 
 // Aspiration windows and optimism
 constexpr int AspDelta          = 15;
