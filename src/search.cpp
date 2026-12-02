@@ -1602,8 +1602,9 @@ Value Search::Worker::search(
         if (seekMate && r > 0)
             r += r / 4;
 
-        // Apply the computed LMR
-        if (depth >= 2 && moveCount > 1)
+        // Apply the computed LMR. At PV nodes the second move, and at the root
+        // also the third, is searched without reduction.
+        if (depth >= 2 && moveCount > 1 + PvNode + rootNode)
         {
             // In general we want to cap the LMR depth search at newDepth, but when
             // reduction is negative, we allow this move a limited search extension
