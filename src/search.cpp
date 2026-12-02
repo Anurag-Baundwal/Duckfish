@@ -1402,13 +1402,17 @@ Value Search::Worker::search(
             // Reduced depth of the next LMR search
             int lmrDepth = newDepth - r / 1024;
 
-            if (capture)
+            // Moves after which the enemy king is attacked are pruned like
+            // captures, as Stockfish prunes checks: only by SEE.
+            const bool givesCheck = pos.gives_check(move, SQ_NONE) != NO_CHECK;
+
+            if (capture || givesCheck)
             {
                 Piece capturedPiece = pos.piece_on(move.to_sq());
                 int   captHist = captureHistory[movedPiece][move.to_sq()][type_of(capturedPiece)];
 
                 // Futility pruning for captures
-                if (lmrDepth < 8)
+                if (!givesCheck && lmrDepth < 8)
                 {
                     Value futilityValue = ss->staticEval + CaptFutBase + CaptFutDepth * lmrDepth
                                         + PieceValue[capturedPiece] + CaptFutHist * captHist / 1024;
@@ -1419,7 +1423,7 @@ Value Search::Worker::search(
                     }
                 }
 
-                // SEE based pruning for captures.
+                // SEE based pruning for captures and checks.
                 // Avoid pruning sacrifices of our last piece for stalemate.
                 int margin = CaptSeeDepth * depth + captHist * CaptSeeHist / 1024;
                 if ((alpha >= VALUE_DRAW || pos.non_pawn_material(us) != PieceValue[movedPiece])
