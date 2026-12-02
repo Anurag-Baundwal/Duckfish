@@ -415,6 +415,19 @@ void update_accumulator(const Position& pos) {
     st->accumulator.computed = true;
 }
 
+#if defined(USE_NEON) && USE_NEON >= 8
+// (c1 * c2) >> 8 of clipped values (c1, c2 <= QA, the product fits into 16 bits),
+// or (c1 * c2) >> 10 with fine quantization (c1, c2 <= QAFine, product in 32 bits)
+template<bool Fine>
+inline uint16x8_t product_shift(uint16x8_t c1, uint16x8_t c2) {
+    if constexpr (Fine)
+        return vcombine_u16(vshrn_n_u32(vmull_u16(vget_low_u16(c1), vget_low_u16(c2)), 10),
+                            vshrn_n_u32(vmull_high_u16(c1, c2), 10));
+    else
+        return vshrq_n_u16(vmulq_u16(c1, c2), 8);
+}
+#endif
+
 // Activations of one perspective: acc + the rows added at evaluation time,
 // clipped to [0, Q], pairwise product of the two halves. Writes L1 / 2 values.
 // Fine quantization: Q = QAFine, products shifted by 10 instead of 8 (c1 * c2
@@ -503,6 +516,17 @@ void activate(const std::int16_t* acc,
                          : _mm256_srli_epi16(_mm256_mullo_epi16(load(i), load(i + Half)), 8);
         _mm256_store_si256(reinterpret_cast<__m256i*>(out + i), p);
     }
+#elif defined(USE_NEON) && USE_NEON >= 8
+    const int16x8_t zero = vdupq_n_s16(0);
+    const int16x8_t qa   = vdupq_n_s16(Fine ? QAFine : QA);
+    auto            load = [&](int i) {
+        int16x8_t v = vaddq_s16(vld1q_s16(acc + i), vld1q_s16(row1 + i));
+        if constexpr (Row2)
+            v = vaddq_s16(v, vld1q_s16(row2 + i));
+        return vreinterpretq_u16_s16(vminq_s16(vmaxq_s16(v, zero), qa));
+    };
+    for (int i = 0; i < Half; i += 8)
+        vst1q_s16(out + i, vreinterpretq_s16_u16(product_shift<Fine>(load(i), load(i + Half))));
 #else
     for (int i = 0; i < Half; ++i)
     {
