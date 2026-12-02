@@ -931,7 +931,8 @@ Value Search::Worker::search(
     // evaluation is unreliable and we have to find a parry.
     // Exact: also a single slider that cannot be blocked (adjacent, or the only
     // blocking square is the duck's current square).
-    const bool inHardThreat = pos.check_level() == HARD_CHECK;
+    const CheckLevel checkLevel   = pos.check_level();
+    const bool       inHardThreat = checkLevel == HARD_CHECK;
 
     Square prevSq  = ((ss - 1)->currentMove).is_ok() ? ((ss - 1)->currentMove).to_sq() : SQ_NONE;
     bestMove       = Move::none();
@@ -1447,9 +1448,10 @@ Value Search::Worker::search(
                 Value futilityValue = ss->staticEval + QuietFutDepth * lmrDepth
                                     + QuietFutAlpha * (ss->staticEval > alpha) + QuietFutBase;
 
-                // Futility pruning: parent node
+                // Futility pruning: parent node. Not when our king is attacked at
+                // all: the static evaluation does not see the parry it needs.
                 // (*Scaler): Generally, more frequent futility pruning scales well
-                if (lmrDepth < 12 && futilityValue <= alpha)
+                if (checkLevel == NO_CHECK && lmrDepth < 12 && futilityValue <= alpha)
                 {
                     if (bestValue <= futilityValue && !is_decisive(bestValue)
                         && !is_win(futilityValue))
