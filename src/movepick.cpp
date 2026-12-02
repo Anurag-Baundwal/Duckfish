@@ -23,6 +23,10 @@
 #include <cassert>
 #include <limits>
 
+#if !defined(USE_AVX2) && defined(USE_NEON) && USE_NEON >= 8
+    #include <arm_neon.h>
+#endif
+
 #include "bitboard.h"
 #include "duckorder.h"
 #include "misc.h"
@@ -111,6 +115,40 @@ inline Square best_duck(const i16* hist, const i16* bias, Bitboard ducks, int& b
     const __m256i p23   = _mm256_permute4x64_epi64(_mm256_packs_epi16(c2, c3), 0xD8);
     const u64     eq =
       u64(u32(_mm256_movemask_epi8(p01))) | (u64(u32(_mm256_movemask_epi8(p23))) << 32);
+    assert(eq);
+    return lsb(eq);
+#elif defined(USE_NEON) && USE_NEON >= 8
+    static const u16 Bits16[8] = {1 << 0, 1 << 1, 1 << 2, 1 << 3, 1 << 4, 1 << 5, 1 << 6, 1 << 7};
+    static const u8  Bits8[16] = {1 << 0, 1 << 1, 1 << 2, 1 << 3, 1 << 4, 1 << 5, 1 << 6, 1 << 7,
+                                  1 << 0, 1 << 1, 1 << 2, 1 << 3, 1 << 4, 1 << 5, 1 << 6, 1 << 7};
+    const uint16x8_t bits = vld1q_u16(Bits16);
+    const int16x8_t  minv = vdupq_n_s16(std::numeric_limits<i16>::min());
+    int16x8_t        v[8];
+
+    for (int i = 0; i < 8; ++i)
+    {
+        const uint16x8_t m = vtstq_u16(vdupq_n_u16(u16((ducks >> (8 * i)) & 0xFF)), bits);
+        const int16x8_t  h = vqaddq_s16(vld1q_s16(hist + 8 * i), vld1q_s16(bias + 8 * i));
+        v[i]               = vbslq_s16(m, h, minv);
+    }
+
+    const int16x8_t mx = vmaxq_s16(vmaxq_s16(vmaxq_s16(v[0], v[1]), vmaxq_s16(v[2], v[3])),
+                                   vmaxq_s16(vmaxq_s16(v[4], v[5]), vmaxq_s16(v[6], v[7])));
+    best               = vmaxvq_s16(mx);
+
+    // The squares with the best value as one bitboard (branch free, as above):
+    // the 16 bit masks are narrowed to bytes, each byte keeps the bit of its
+    // square, and three pairwise additions gather the bits of 8 squares per byte.
+    const int16x8_t  bestv = vdupq_n_s16(i16(best));
+    const uint8x16_t w     = vld1q_u8(Bits8);
+    uint8x16_t       c[4];
+    for (int i = 0; i < 4; ++i)
+        c[i] = vandq_u8(vcombine_u8(vmovn_u16(vceqq_s16(v[2 * i], bestv)),
+                                    vmovn_u16(vceqq_s16(v[2 * i + 1], bestv))),
+                        w);
+    uint8x16_t s = vpaddq_u8(vpaddq_u8(c[0], c[1]), vpaddq_u8(c[2], c[3]));
+    s            = vpaddq_u8(s, s);
+    const u64 eq = vgetq_lane_u64(vreinterpretq_u64_u8(s), 0);
     assert(eq);
     return lsb(eq);
 #else
