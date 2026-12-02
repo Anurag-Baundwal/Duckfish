@@ -931,7 +931,8 @@ Value Search::Worker::search(
     // evaluation is unreliable and we have to find a parry.
     // Exact: also a single slider that cannot be blocked (adjacent, or the only
     // blocking square is the duck's current square).
-    const bool inHardThreat = pos.check_level() == HARD_CHECK;
+    const CheckLevel checkLevel   = pos.check_level();
+    const bool       inHardThreat = checkLevel == HARD_CHECK;
 
     Square prevSq  = ((ss - 1)->currentMove).is_ok() ? ((ss - 1)->currentMove).to_sq() : SQ_NONE;
     bestMove       = Move::none();
@@ -1137,8 +1138,10 @@ Value Search::Worker::search(
 
 
     // Step 8. Razoring
-    // If eval is really low, skip search entirely and return the qsearch value
-    if (allNode && !inHardThreat && eval < alpha - RazorMargin * depth && !seekMate)
+    // If eval is really low, skip search entirely and return the qsearch value.
+    // Not when our king is attacked at all: even a threat the duck can block
+    // costs us the duck move.
+    if (allNode && checkLevel == NO_CHECK && eval < alpha - RazorMargin * depth && !seekMate)
     {
         return qsearch<NonPV>(pos, ss, alpha, beta);
     }
