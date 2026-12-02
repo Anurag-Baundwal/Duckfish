@@ -30,6 +30,8 @@
 
 #if defined(USE_AVX2)
     #include <immintrin.h>
+#elif defined(USE_NEON) && USE_NEON >= 8
+    #include <arm_neon.h>
 #endif
 
 #define INCBIN_SILENCE_BITCODE_WARNING
@@ -251,6 +253,28 @@ void apply(std::int16_t*       acc,
         }
         for (int k = 0; k < Regs; ++k)
             _mm256_store_si256(reinterpret_cast<__m256i*>(acc + c + 16 * k), r[k]);
+    }
+#elif defined(USE_NEON) && USE_NEON >= 8
+    constexpr int Regs = L1 % 128 == 0 ? 16 : 8;  // 8 int16 per register
+    for (int c = 0; c < L1; c += 8 * Regs)
+    {
+        int16x8_t r[Regs];
+        for (int k = 0; k < Regs; ++k)
+            r[k] = vld1q_s16(src + c + 8 * k);
+        for (int a = 0; a < nAdded; ++a)
+        {
+            const std::int16_t* w = net->ftW + added[a] * L1 + c;
+            for (int k = 0; k < Regs; ++k)
+                r[k] = vaddq_s16(r[k], vld1q_s16(w + 8 * k));
+        }
+        for (int a = 0; a < nRemoved; ++a)
+        {
+            const std::int16_t* w = net->ftW + removed[a] * L1 + c;
+            for (int k = 0; k < Regs; ++k)
+                r[k] = vsubq_s16(r[k], vld1q_s16(w + 8 * k));
+        }
+        for (int k = 0; k < Regs; ++k)
+            vst1q_s16(acc + c + 8 * k, r[k]);
     }
 #else
     std::int16_t tmp[L1];
