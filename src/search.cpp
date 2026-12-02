@@ -54,6 +54,8 @@
 
 #if defined(USE_AVX2)
     #include <immintrin.h>
+#elif defined(USE_NEON) && USE_NEON >= 8
+    #include <arm_neon.h>
 #endif
 
 namespace Stockfish {
@@ -90,6 +92,20 @@ inline int find_u16(const u16* a, int n, u16 v) {
         if (eq)
         {
             const int idx = i + int(lsb(eq)) / 2;
+            return idx < n ? idx : n;
+        }
+    }
+    return n;
+#elif defined(USE_NEON) && USE_NEON >= 8
+    const uint16x8_t vv = vdupq_n_u16(v);
+    for (int i = 0; i < n; i += 8)
+    {
+        // One byte of 0xFF per equal value
+        const u64 eq =
+          vget_lane_u64(vreinterpret_u64_u8(vmovn_u16(vceqq_u16(vld1q_u16(a + i), vv))), 0);
+        if (eq)
+        {
+            const int idx = i + int(lsb(eq)) / 8;
             return idx < n ? idx : n;
         }
     }
