@@ -43,6 +43,7 @@ constexpr int LmrCutoffCnt       = 264;
 constexpr int LmrCutoffCnt2      = 1095;
 constexpr int LmrCutoffAllNode   = 1138;
 constexpr int LmrTtMove          = 2179;
+constexpr int LmrCheck           = 1024;
 constexpr int LmrStatScoreDiv    = 439;
 constexpr int LmrStatMain        = 2252;
 constexpr int LmrStatCont0       = 1126;

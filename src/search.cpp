@@ -1579,6 +1579,10 @@ Value Search::Worker::search(
         else if (move == ttData.move)
             r -= LmrTtMove;
 
+        // Decrease reduction for moves after which the enemy king is attacked
+        if (pos.check_level() != NO_CHECK)
+            r -= LmrCheck;
+
         if (capture)
             ss->statScore = LmrStatCapture * int(PieceValue[pos.captured_piece()]) / 128
                           + captureHistory[movedPiece][move.to_sq()][type_of(pos.captured_piece())];
