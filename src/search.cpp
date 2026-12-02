@@ -931,7 +931,8 @@ Value Search::Worker::search(
     // evaluation is unreliable and we have to find a parry.
     // Exact: also a single slider that cannot be blocked (adjacent, or the only
     // blocking square is the duck's current square).
-    const bool inHardThreat = pos.check_level() == HARD_CHECK;
+    const CheckLevel checkLevel   = pos.check_level();
+    const bool       inHardThreat = checkLevel == HARD_CHECK;
 
     Square prevSq  = ((ss - 1)->currentMove).is_ok() ? ((ss - 1)->currentMove).to_sq() : SQ_NONE;
     bestMove       = Move::none();
@@ -1371,8 +1372,9 @@ Value Search::Worker::search(
         // chess and the branching factor is huge without pruning.
         if (!rootNode && !is_loss(bestValue))
         {
-            // Skip quiet moves if movecount exceeds our threshold
-            if (moveCount >= (LmpBase + LmpDepth * depth * depth / 1024) / (2 - improving))
+            // Skip quiet moves if movecount exceeds our threshold, but not when
+            // our king is attacked at all: the parry may be a late quiet move.
+            if (checkLevel == NO_CHECK && moveCount >=(LmpBase + LmpDepth * depth * depth / 1024) / (2 - improving))
             {
                 mp.skip_quiet_moves();
             }
