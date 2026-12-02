@@ -931,7 +931,8 @@ Value Search::Worker::search(
     // evaluation is unreliable and we have to find a parry.
     // Exact: also a single slider that cannot be blocked (adjacent, or the only
     // blocking square is the duck's current square).
-    const bool inHardThreat = pos.check_level() == HARD_CHECK;
+    const CheckLevel checkLevel   = pos.check_level();
+    const bool       inHardThreat = checkLevel == HARD_CHECK;
 
     Square prevSq  = ((ss - 1)->currentMove).is_ok() ? ((ss - 1)->currentMove).to_sq() : SQ_NONE;
     bestMove       = Move::none();
@@ -1384,7 +1385,9 @@ Value Search::Worker::search(
             // The limit grows with depth and is much larger for captures. Duck
             // squares are emitted in order of their history, so once a duck
             // square is skipped, the rest of the piece move is skipped as well.
-            if (pmDucks
+            // Not when our king is attacked at all: then the duck square often
+            // decides whether the piece move holds.
+            if (checkLevel == NO_CHECK && pmDucks
                 && pmDucks * 1024 >= DcBase + DcDepth * depth + DcImproving * improving
                                        + DcCapture * capture + duckHist * DcHist / 1024)
             {
