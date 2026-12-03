@@ -931,7 +931,8 @@ Value Search::Worker::search(
     // evaluation is unreliable and we have to find a parry.
     // Exact: also a single slider that cannot be blocked (adjacent, or the only
     // blocking square is the duck's current square).
-    const bool inHardThreat = pos.check_level() == HARD_CHECK;
+    const CheckLevel checkLevel   = pos.check_level();
+    const bool       inHardThreat = checkLevel == HARD_CHECK;
 
     Square prevSq  = ((ss - 1)->currentMove).is_ok() ? ((ss - 1)->currentMove).to_sq() : SQ_NONE;
     bestMove       = Move::none();
@@ -1303,6 +1304,9 @@ Value Search::Worker::search(
     Bitboard refutationInter[64];
     int      searchedPieceMoveCount = 0;
 
+    // Moves searched so far with each duck square
+    u8 duckCounts[SQUARE_NB] = {};
+
     // Step 14. Loop through all legal moves until no moves remain
     // or a beta cutoff occurs.
     while ((move = mp.next_move()) != Move::none())
@@ -1390,6 +1394,21 @@ Value Search::Worker::search(
             {
                 mp.skip_piece_move(move);
                 continue;
+            }
+
+            // Duck count pruning. Once enough piece moves have been searched with
+            // a duck square, later quiet moves with the same square most likely
+            // do not do better. Not when our king is attacked: then every move
+            // has to use one of the few squares that block the attack.
+            if (!PvNode && !capture && checkLevel == NO_CHECK)
+            {
+                const int dsh = duckSquareHistory[us][move.duck_sq()];
+                const int threshold =
+                  (improving ? DcpImpBase + DcpImpDepth * depth : DcpBase + DcpDepth * depth)
+                  + std::clamp((dsh + DcpHistOffset) * 1024 / DcpHistDiv, DcpHistMin, DcpHistMax);
+
+                if (duckCounts[move.duck_sq()] >= threshold / 1024)
+                    continue;
             }
 
             // Refutation pruning. If the same piece move has already failed low
@@ -1544,6 +1563,7 @@ Value Search::Worker::search(
         u64 nodeCount = rootNode ? u64(nodes) : 0;
 
         // Step 17. Make the move
+        duckCounts[move.duck_sq()] += duckCounts[move.duck_sq()] < 255;
         (ss + 1)->reply = Move::none();
         do_move(pos, move, st, capture, ss);
 

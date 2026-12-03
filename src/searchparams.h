@@ -77,6 +77,16 @@ constexpr int DcImproving        = 1024;
 constexpr int DcCapture          = 4096;
 constexpr int DcHist             = 256;
 
+// Duck count pruning (WakWak's values; the history terms scaled to our bound)
+constexpr int DcpBase       = 4132;
+constexpr int DcpDepth      = 2076;
+constexpr int DcpImpBase    = 2031;
+constexpr int DcpImpDepth   = 1040;
+constexpr int DcpHistOffset = -1685;
+constexpr int DcpHistDiv    = 1742;
+constexpr int DcpHistMin    = -2211;
+constexpr int DcpHistMax    = 1923;
+
 // Refutation pruning also at PV nodes from this duck square of a piece move on (0 = off)
 constexpr int RefutPv = 2;
 
