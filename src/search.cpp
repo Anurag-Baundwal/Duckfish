@@ -404,7 +404,7 @@ bool Search::Worker::iterative_deepening() {
 
     for (int i = 7; i > 0; --i)
     {
-        (ss - i)->continuationHistory = &continuationHistory[0][NO_PIECE][0];  // Use as a sentinel
+        (ss - i)->continuationHistory = &continuationHistory[0][0][NO_PIECE][0];  // Use as a sentinel
         (ss - i)->continuationCorrectionHistory = &continuationCorrectionHistory[NO_PIECE][0];
         (ss - i)->staticEval                    = VALUE_NONE;
     }
@@ -798,7 +798,8 @@ void Search::Worker::do_move(
     if (ss != nullptr)
     {
         ss->currentMove         = move;
-        ss->continuationHistory = &continuationHistory[capture][movedPiece][move.to_sq()];
+        ss->continuationHistory =
+          &continuationHistory[ss->kingAttacked][capture][movedPiece][move.to_sq()];
         ss->continuationCorrectionHistory =
           &continuationCorrectionHistory[movedPiece][move.to_sq()];
     }
@@ -807,7 +808,7 @@ void Search::Worker::do_move(
 void Search::Worker::do_null_move(Position& pos, StateInfo& st, Stack* const ss) {
     pos.do_null_move(st);
     ss->currentMove                   = Move::null();
-    ss->continuationHistory           = &continuationHistory[0][NO_PIECE][0];
+    ss->continuationHistory           = &continuationHistory[0][0][NO_PIECE][0];
     ss->continuationCorrectionHistory = &continuationCorrectionHistory[NO_PIECE][0];
 }
 
@@ -829,10 +830,11 @@ void Search::Worker::clear() {
     sharedHistory.correctionHistory.clear_range(-5, numaThreadIdx, numaTotal);
 
     if (numaThreadIdx == 0)
-        for (StatsType c : {NoCaptures, Captures})
-            for (auto& to : continuationHistory[c])
-                for (auto& h : to)
-                    h.fill(-586);
+        for (bool kingAttacked : {false, true})
+            for (StatsType c : {NoCaptures, Captures})
+                for (auto& to : continuationHistory[kingAttacked][c])
+                    for (auto& h : to)
+                        h.fill(-586);
 
     ttMoveHistory = 0;
 
@@ -931,7 +933,9 @@ Value Search::Worker::search(
     // evaluation is unreliable and we have to find a parry.
     // Exact: also a single slider that cannot be blocked (adjacent, or the only
     // blocking square is the duck's current square).
-    const bool inHardThreat = pos.check_level() == HARD_CHECK;
+    const CheckLevel checkLevel   = pos.check_level();
+    const bool       inHardThreat = checkLevel == HARD_CHECK;
+    ss->kingAttacked              = checkLevel != NO_CHECK;
 
     Square prevSq  = ((ss - 1)->currentMove).is_ok() ? ((ss - 1)->currentMove).to_sq() : SQ_NONE;
     bestMove       = Move::none();
@@ -2046,7 +2050,9 @@ Value Search::Worker::qsearch(Position& pos, Stack* ss, Value alpha, Value beta)
 
     // Without a parry against a hard king threat we lose, so we cannot stand
     // pat and search all parrying moves instead (like check evasions in chess).
-    const bool inHardThreat = hard_threat(pos, king_threats(pos));
+    const Bitboard kingThreats  = king_threats(pos);
+    const bool     inHardThreat = hard_threat(pos, kingThreats);
+    ss->kingAttacked            = bool(kingThreats);
 
     // Step 3. Transposition table lookup
     posKey                         = pos.key();

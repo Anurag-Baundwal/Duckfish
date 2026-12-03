@@ -200,9 +200,10 @@ using CorrectionHistory = typename Detail::CorrHistTypedef<T>::type;
 
 using TTMoveHistory = StatsEntry<i16, 8192>;
 
-// Continuation histories, indexed by whether the move was a capture
+// Continuation histories, indexed by whether our king was attacked and by
+// whether the move was a capture
 struct ContinuationHistoryBlock {
-    ContinuationHistory table[2];
+    ContinuationHistory table[2][2];
 };
 
 // Set of histories shared between groups of threads. To avoid excessive
