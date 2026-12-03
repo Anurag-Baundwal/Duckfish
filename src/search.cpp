@@ -1341,7 +1341,11 @@ Value Search::Worker::search(
         const bool knownPieceMove = pmIdx < searchedPieceMoveCount;
         const int  pmDucks        = knownPieceMove ? searchedPieceMoveDucks[pmIdx] : 0;
 
-        int r = reduction(improving, depth, moveCount);
+        // The base reduction counts piece moves, not their duck squares: the
+        // number of different piece moves searched so far, this one included
+        const int pieceMoveCount = searchedPieceMoveCount + !knownPieceMove;
+
+        int r = reduction(improving, depth, pieceMoveCount);
 
         // Decrease reduction for PvNodes
         if (PvNode)
