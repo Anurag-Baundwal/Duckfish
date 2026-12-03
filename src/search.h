@@ -120,6 +120,7 @@ struct Stack {
     int                         moveCount;
     bool                        ttPv;
     bool                        ttHit;
+    bool                        captureToAttacked;
     bool                        followPV;
     int                         cutoffCnt;
     int                         reduction;
