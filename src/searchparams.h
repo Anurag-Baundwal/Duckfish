@@ -66,6 +66,7 @@ constexpr int NmpImproving       = 47;
 constexpr int NmpPriorFailHigh   = 50;
 constexpr int NmpBaseR           = 7;
 constexpr int NmpEvalDiv         = 259;
+constexpr int NmpNearMiss        = 57;
 constexpr int ProbCutMargin      = 222;
 constexpr int ProbCutImproving   = 64;
 constexpr int SmallProbCutMargin = 425;
