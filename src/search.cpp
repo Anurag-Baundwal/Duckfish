@@ -1341,6 +1341,9 @@ Value Search::Worker::search(
         const bool knownPieceMove = pmIdx < searchedPieceMoveCount;
         const int  pmDucks        = knownPieceMove ? searchedPieceMoveDucks[pmIdx] : 0;
 
+        // The number of different piece moves searched so far, this one included
+        const int pieceMoveCount = searchedPieceMoveCount + !knownPieceMove;
+
         int r = reduction(improving, depth, moveCount);
 
         // Decrease reduction for PvNodes
@@ -1371,8 +1374,8 @@ Value Search::Worker::search(
         // chess and the branching factor is huge without pruning.
         if (!rootNode && !is_loss(bestValue))
         {
-            // Skip quiet moves if movecount exceeds our threshold
-            if (moveCount >= (LmpBase + LmpDepth * depth * depth / 1024) / (2 - improving))
+            // Skip quiet moves if the number of piece moves exceeds our threshold
+            if (pieceMoveCount >= (LmpBase + LmpDepth * depth * depth / 1024) / (2 - improving))
             {
                 mp.skip_quiet_moves();
             }
