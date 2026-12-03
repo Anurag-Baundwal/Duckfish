@@ -1371,12 +1371,6 @@ Value Search::Worker::search(
         // chess and the branching factor is huge without pruning.
         if (!rootNode && !is_loss(bestValue))
         {
-            // Skip quiet moves if movecount exceeds our threshold
-            if (moveCount >= (LmpBase + LmpDepth * depth * depth / 1024) / (2 - improving))
-            {
-                mp.skip_quiet_moves();
-            }
-
             // Unique move pruning: once enough different piece moves have been
             // searched, skip quiet moves with a piece move not searched yet
             if (!capture && !knownPieceMove
