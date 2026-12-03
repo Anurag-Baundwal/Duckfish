@@ -138,8 +138,8 @@ using DuckHistory = Stats<i16, 7183, COLOR_NB, SQUARE_NB, SQUARE_NB>;
 // duck placements.
 using DuckSquareHistory = Stats<i16, 7183, COLOR_NB, SQUARE_NB>;
 
-// CapturePieceToHistory is addressed by a move's [piece][to][captured piece type]
-using CapturePieceToHistory = Stats<i16, 10692, PIECE_NB, SQUARE_NB, PIECE_TYPE_NB>;
+// CapturePieceToHistory is addressed by a move's [piece][to][attacked to][captured piece type]
+using CapturePieceToHistory = Stats<i16, 10692, PIECE_NB, SQUARE_NB, 2, PIECE_TYPE_NB>;
 
 // PieceToHistory is like ButterflyHistory but is addressed by a move's [piece][to]
 using PieceToHistory = AtomicStats<i16, 30000, PIECE_NB, SQUARE_NB>;
@@ -200,9 +200,10 @@ using CorrectionHistory = typename Detail::CorrHistTypedef<T>::type;
 
 using TTMoveHistory = StatsEntry<i16, 8192>;
 
-// Continuation histories, indexed by whether the move was a capture
+// Continuation histories, indexed by whether our king was attacked and by
+// whether the move was a capture
 struct ContinuationHistoryBlock {
-    ContinuationHistory table[2];
+    ContinuationHistory table[2][2];
 };
 
 // Set of histories shared between groups of threads. To avoid excessive

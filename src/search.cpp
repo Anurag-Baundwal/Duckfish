@@ -404,7 +404,7 @@ bool Search::Worker::iterative_deepening() {
 
     for (int i = 7; i > 0; --i)
     {
-        (ss - i)->continuationHistory = &continuationHistory[0][NO_PIECE][0];  // Use as a sentinel
+        (ss - i)->continuationHistory = &continuationHistory[0][0][NO_PIECE][0];  // Use as a sentinel
         (ss - i)->continuationCorrectionHistory = &continuationCorrectionHistory[NO_PIECE][0];
         (ss - i)->staticEval                    = VALUE_NONE;
     }
@@ -787,6 +787,8 @@ void Search::Worker::do_move(
         prefetch(&(*(ss - 1)->continuationCorrectionHistory)[pc][to]);
         prefetch(&(*(ss - 3)->continuationCorrectionHistory)[pc][to]);
         prefetch(&(*(ss - 5)->continuationCorrectionHistory)[pc][to]);
+
+        ss->captureToAttacked = capture && bool(pos.threats_by(ALL_PIECES) & to);
     }
 
     ++nodes;
@@ -798,7 +800,8 @@ void Search::Worker::do_move(
     if (ss != nullptr)
     {
         ss->currentMove         = move;
-        ss->continuationHistory = &continuationHistory[capture][movedPiece][move.to_sq()];
+        ss->continuationHistory =
+          &continuationHistory[ss->kingAttacked][capture][movedPiece][move.to_sq()];
         ss->continuationCorrectionHistory =
           &continuationCorrectionHistory[movedPiece][move.to_sq()];
     }
@@ -807,7 +810,8 @@ void Search::Worker::do_move(
 void Search::Worker::do_null_move(Position& pos, StateInfo& st, Stack* const ss) {
     pos.do_null_move(st);
     ss->currentMove                   = Move::null();
-    ss->continuationHistory           = &continuationHistory[0][NO_PIECE][0];
+    ss->captureToAttacked             = false;
+    ss->continuationHistory           = &continuationHistory[0][0][NO_PIECE][0];
     ss->continuationCorrectionHistory = &continuationCorrectionHistory[NO_PIECE][0];
 }
 
@@ -829,10 +833,11 @@ void Search::Worker::clear() {
     sharedHistory.correctionHistory.clear_range(-5, numaThreadIdx, numaTotal);
 
     if (numaThreadIdx == 0)
-        for (StatsType c : {NoCaptures, Captures})
-            for (auto& to : continuationHistory[c])
-                for (auto& h : to)
-                    h.fill(-586);
+        for (bool kingAttacked : {false, true})
+            for (StatsType c : {NoCaptures, Captures})
+                for (auto& to : continuationHistory[kingAttacked][c])
+                    for (auto& h : to)
+                        h.fill(-586);
 
     ttMoveHistory = 0;
 
@@ -931,7 +936,9 @@ Value Search::Worker::search(
     // evaluation is unreliable and we have to find a parry.
     // Exact: also a single slider that cannot be blocked (adjacent, or the only
     // blocking square is the duck's current square).
-    const bool inHardThreat = pos.check_level() == HARD_CHECK;
+    const CheckLevel checkLevel   = pos.check_level();
+    const bool       inHardThreat = checkLevel == HARD_CHECK;
+    ss->kingAttacked              = checkLevel != NO_CHECK;
 
     Square prevSq  = ((ss - 1)->currentMove).is_ok() ? ((ss - 1)->currentMove).to_sq() : SQ_NONE;
     bestMove       = Move::none();
@@ -1137,15 +1144,18 @@ Value Search::Worker::search(
 
 
     // Step 8. Razoring
-    // If eval is really low, skip search entirely and return the qsearch value
-    if (allNode && !inHardThreat && eval < alpha - RazorMargin * depth && !seekMate)
+    // If eval is really low, skip search entirely and return the qsearch value.
+    // Not when our king is attacked at all: even a threat the duck can block
+    // costs us the duck move.
+    if (allNode && checkLevel == NO_CHECK && eval < alpha - RazorMargin * depth && !seekMate)
     {
         return qsearch<NonPV>(pos, ss, alpha, beta);
     }
 
     // Step 9. Futility pruning: child node. The margins are for the
-    // evaluation with the NNUE network.
-    if (!ss->ttPv && !inHardThreat && !excludedMove && !seekMate && depth < 10
+    // evaluation with the NNUE network. Not when our king is attacked at all:
+    // even a threat the duck can block costs us the duck move.
+    if (!ss->ttPv && checkLevel == NO_CHECK && !excludedMove && !seekMate && depth < 10
         && eval - (RfpMargin * depth - RfpImproving * improving) >= beta
         && (!ttData.move || ttCapture) && !is_loss(beta) && !is_win(eval))
     {
@@ -1341,7 +1351,11 @@ Value Search::Worker::search(
         const bool knownPieceMove = pmIdx < searchedPieceMoveCount;
         const int  pmDucks        = knownPieceMove ? searchedPieceMoveDucks[pmIdx] : 0;
 
-        int r = reduction(improving, depth, moveCount);
+        // The base reduction counts piece moves, not their duck squares: the
+        // number of different piece moves searched so far, this one included
+        const int pieceMoveCount = searchedPieceMoveCount + !knownPieceMove;
+
+        int r = reduction(improving, depth, pieceMoveCount);
 
         // Decrease reduction for PvNodes
         if (PvNode)
@@ -1377,6 +1391,16 @@ Value Search::Worker::search(
                 mp.skip_quiet_moves();
             }
 
+            // Unique move pruning: once enough different piece moves have been
+            // searched, skip quiet moves with a piece move not searched yet, with
+            // all of their duck squares
+            if (!capture && !knownPieceMove
+                && searchedPieceMoveCount > (UmpBase + UmpDepth * depth * depth) / 1024)
+            {
+                mp.skip_piece_move(move);
+                continue;
+            }
+
             const int duckHist = duckHistory[us][move.to_sq()][move.duck_sq()];
 
             // Limit the number of duck squares tried per piece move: a few good
@@ -1404,8 +1428,10 @@ Value Search::Worker::search(
 
             if (capture)
             {
-                Piece capturedPiece = pos.piece_on(move.to_sq());
-                int   captHist = captureHistory[movedPiece][move.to_sq()][type_of(capturedPiece)];
+                const bool  toAttacked    = bool(pos.threats_by(ALL_PIECES) & move.to_sq());
+                const Piece capturedPiece = pos.piece_on(move.to_sq());
+                const int   captHist =
+                  captureHistory[movedPiece][move.to_sq()][toAttacked][type_of(capturedPiece)];
 
                 // Futility pruning for captures
                 if (lmrDepth < 8)
@@ -1447,9 +1473,10 @@ Value Search::Worker::search(
                 Value futilityValue = ss->staticEval + QuietFutDepth * lmrDepth
                                     + QuietFutAlpha * (ss->staticEval > alpha) + QuietFutBase;
 
-                // Futility pruning: parent node
+                // Futility pruning: parent node. Not under a hard threat, which
+                // is what being in check is in chess.
                 // (*Scaler): Generally, more frequent futility pruning scales well
-                if (lmrDepth < 12 && futilityValue <= alpha)
+                if (!inHardThreat && lmrDepth < 12 && futilityValue <= alpha)
                 {
                     if (bestValue <= futilityValue && !is_decisive(bestValue)
                         && !is_win(futilityValue))
@@ -1500,9 +1527,11 @@ Value Search::Worker::search(
                 int tripleMargin = SeTripleBase + SeTriplePv * PvNode
                                  - SeTripleNoCapture * !ttCapture + SeTripleTtPv * ss->ttPv
                                  - corrValAdj - (ss->ply > rootDepth) * 43;
+                int quadMargin = tripleMargin + SeQuadMargin;
 
-                extension =
-                  1 + (value < singularBeta - doubleMargin) + (value < singularBeta - tripleMargin);
+                extension = 1 + (value < singularBeta - doubleMargin)
+                          + (value < singularBeta - tripleMargin)
+                          + (!ttCapture && value < singularBeta - quadMargin);
 
                 depth++;
             }
@@ -1517,7 +1546,7 @@ Value Search::Worker::search(
             {
                 ttMoveHistory << -421 - 110 * depth;
 
-                if (value > ss->staticEval)
+                if (!inHardThreat && value > ss->staticEval)
                 {
                     const int bonus =
                       std::clamp(int(value - ss->staticEval) * 664 / 1024,
@@ -1579,9 +1608,14 @@ Value Search::Worker::search(
         else if (move == ttData.move)
             r -= LmrTtMove;
 
+        // Decrease reduction for moves after which the enemy king is attacked
+        if (pos.check_level() != NO_CHECK)
+            r -= LmrCheck;
+
         if (capture)
             ss->statScore = LmrStatCapture * int(PieceValue[pos.captured_piece()]) / 128
-                          + captureHistory[movedPiece][move.to_sq()][type_of(pos.captured_piece())];
+                          + captureHistory[movedPiece][move.to_sq()][ss->captureToAttacked]
+                                          [type_of(pos.captured_piece())];
         else
             ss->statScore = (LmrStatMain * mainHistory[us][move.piece_move()]
                              + LmrStatCont0 * (*contHist[0])[movedPiece][move.to_sq()]
@@ -1602,8 +1636,9 @@ Value Search::Worker::search(
         if (seekMate && r > 0)
             r += r / 4;
 
-        // Apply the computed LMR
-        if (depth >= 2 && moveCount > 1)
+        // Apply the computed LMR. At PV nodes the second move, and at the root
+        // also the third, is searched without reduction.
+        if (depth >= 2 && moveCount > 1 + PvNode + rootNode)
         {
             // In general we want to cap the LMR depth search at newDepth, but when
             // reduction is negative, we allow this move a limited search extension
@@ -1855,8 +1890,8 @@ Value Search::Worker::search(
     // we update the stats of searched moves.
     else if (bestMove)
     {
-        update_all_stats(pos, ss, *this, bestMove, prevSq, quietsSearched, capturesSearched, depth,
-                         ttData.move);
+        update_all_stats(pos, ss, *this, bestMove, prevSq, quietsSearched, capturesSearched,
+                         depth + (!inHardThreat && ss->staticEval <= bestValue), ttData.move);
         if (!PvNode)
             ttMoveHistory << (bestMove == ttData.move ? 918 : -747);
     }
@@ -1890,7 +1925,9 @@ Value Search::Worker::search(
 
         Piece capturedPiece = pos.captured_piece();
         assert(capturedPiece != NO_PIECE);
-        captureHistory[pos.piece_on(prevSq)][prevSq][type_of(capturedPiece)] << 892;
+        captureHistory[pos.piece_on(prevSq)][prevSq][(ss - 1)->captureToAttacked]
+                      [type_of(capturedPiece)]
+          << 892;
     }
 
     if (PvNode)
@@ -1935,8 +1972,10 @@ Value Search::Worker::search(
     }
 
     // Adjust correction history if the best move is not a capture and
-    // the error direction matches whether we are above/below bounds.
-    if (!(bestMove && pos.capture(bestMove)) && (bestValue > ss->staticEval) == bool(bestMove))
+    // the error direction matches whether we are above/below bounds. Not under
+    // a hard threat, where the static evaluation is unreliable.
+    if (!inHardThreat && !(bestMove && pos.capture(bestMove))
+        && (bestValue > ss->staticEval) == bool(bestMove))
     {
         auto bonus =
           std::clamp(int(bestValue - ss->staticEval) * depth * (bestMove ? 12 : 18) / 128,
@@ -2046,7 +2085,9 @@ Value Search::Worker::qsearch(Position& pos, Stack* ss, Value alpha, Value beta)
 
     // Without a parry against a hard king threat we lose, so we cannot stand
     // pat and search all parrying moves instead (like check evasions in chess).
-    const bool inHardThreat = hard_threat(pos, king_threats(pos));
+    const Bitboard kingThreats  = king_threats(pos);
+    const bool     inHardThreat = hard_threat(pos, kingThreats);
+    ss->kingAttacked            = bool(kingThreats);
 
     // Step 3. Transposition table lookup
     posKey                         = pos.key();
@@ -2323,6 +2364,7 @@ void update_all_stats(const Position& pos,
                       Move            ttMove) {
 
     CapturePieceToHistory& captureHistory = workerThread.captureHistory;
+    const Bitboard         threats        = pos.threats_by(ALL_PIECES);
     Piece                  movedPiece     = pos.moved_piece(bestMove);
     PieceType              capturedPiece;
 
@@ -2386,7 +2428,8 @@ void update_all_stats(const Position& pos,
     {
         // Increase stats for the best move in case it was a capture move
         capturedPiece = type_of(pos.piece_on(bestMove.to_sq()));
-        captureHistory[movedPiece][bestMove.to_sq()][capturedPiece]
+        captureHistory[movedPiece][bestMove.to_sq()][bool(threats & bestMove.to_sq())]
+                      [capturedPiece]
           << bonus * HistCaptureBonus / 1024;
     }
 
@@ -2404,7 +2447,8 @@ void update_all_stats(const Position& pos,
             continue;
         movedPiece    = pos.moved_piece(move);
         capturedPiece = type_of(pos.piece_on(move.to_sq()));
-        captureHistory[movedPiece][move.to_sq()][capturedPiece] << -malus * HistCaptureMalus / 1024;
+        captureHistory[movedPiece][move.to_sq()][bool(threats & move.to_sq())][capturedPiece]
+          << -malus * HistCaptureMalus / 1024;
     }
 }
 

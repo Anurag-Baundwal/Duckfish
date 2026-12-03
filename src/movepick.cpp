@@ -362,6 +362,9 @@ void MovePicker::generate_and_score(LazyMoveList& list) {
 
     const Color us = pos.side_to_move();
 
+    [[maybe_unused]] const Bitboard threats =
+      Type == CAPTURES ? pos.threats_by(ALL_PIECES) : Bitboard(0);
+
     [[maybe_unused]] Bitboard threatByLesser[KING + 1];
     if constexpr (Type == QUIETS)
     {
@@ -426,7 +429,7 @@ void MovePicker::generate_and_score(LazyMoveList& list) {
         if constexpr (Type == CAPTURES)
             value = type_of(capturedPiece) == KING && m.type_of() != CASTLING
                     ? (1 << 28)  // Capturing the king wins the game
-                    : (*captureHistory)[pc][to][type_of(capturedPiece)]
+                    : (*captureHistory)[pc][to][bool(threats & to)][type_of(capturedPiece)]
                         + SearchParams::MpCapturePieceValue * PieceValue[capturedPiece];
 
         else  // Type == QUIETS

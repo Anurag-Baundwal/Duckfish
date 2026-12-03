@@ -1315,12 +1315,43 @@ bool Position::see_ge(Move m, int threshold) const {
         return true;
 
     assert(color_of(piece_on(from)) == sideToMove);
-    // xoring to is important for the x-ray logic of the capture square
-    Bitboard occupied  = ((pieces() ^ duck()) ^ from ^ to) | m.duck_sq();
-    Color    stm       = sideToMove;
-    Bitboard attackers = attackers_to(to, occupied);
-    Bitboard stmAttackers, bb;
-    int      res = 1;
+    // xoring to is important for the x-ray logic of the capture square. The
+    // duck is not in `occupied`: it moves every turn (see duckBB below).
+    Bitboard       occupied  = (pieces() ^ duck()) ^ from ^ to;
+    const Bitboard diag      = pieces(BISHOP, QUEEN);
+    const Bitboard orth      = pieces(ROOK, QUEEN);
+    Color          stm       = sideToMove;
+    Bitboard       attackers = attackers_to(to, occupied);
+    Bitboard       stmAttackers, bb;
+    int            res = 1;
+
+    // The duck square after the last capture, empty if it blocks no attacker.
+    // The duck can only block sliders. After every capture, the side that
+    // captured puts it in the way of the opponent's least valuable attacker if
+    // that is a slider (the duck has to leave its square).
+    Bitboard duckBB = square_bb(m.duck_sq());
+
+    // The attackers in a which the duck does not block
+    const auto unblocked = [&](Bitboard a) {
+        return duckBB ? (a & ~(diag | orth)) | (a & diag & attacks_bb(BISHOP, to, occupied | duckBB))
+                          | (a & orth & attacks_bb(ROOK, to, occupied | duckBB))
+                      : a;
+    };
+
+    // The duck square chosen by the side that just captured, against the
+    // least valuable attacker of them
+    const auto place_duck = [&](Color them) {
+        const Bitboard theirs = attackers & occupied & pieces(them);
+        for (PieceType pt : {PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING})
+            if (const Bitboard b = theirs & pieces(pt))
+            {
+                if (pt != BISHOP && pt != ROOK && pt != QUEEN)
+                    return Bitboard(0);
+                const Bitboard blocks = between_bb(to, lsb(b)) & ~occupied & ~duckBB;
+                return blocks ? least_significant_square_bb(blocks) : Bitboard(0);
+            }
+        return Bitboard(0);
+    };
 
     while (true)
     {
@@ -1328,7 +1359,7 @@ bool Position::see_ge(Move m, int threshold) const {
         attackers &= occupied;
 
         // If stm has no more attackers then give up: stm loses
-        if (!(stmAttackers = attackers & pieces(stm)))
+        if (!(stmAttackers = unblocked(attackers) & pieces(stm)))
             break;
 
         res ^= 1;
@@ -1382,9 +1413,14 @@ bool Position::see_ge(Move m, int threshold) const {
         }
 
         else  // KING
-              // If we "capture" with the king but the opponent still has attackers,
-              // reverse the result.
-            return (attackers & ~pieces(stm)) ? res ^ 1 : res;
+        {
+            // If we "capture" with the king but the opponent still has attackers
+            // which the duck cannot block, reverse the result.
+            duckBB = place_duck(~stm);
+            return (unblocked(attackers) & ~pieces(stm)) ? res ^ 1 : res;
+        }
+
+        duckBB = place_duck(~stm);
     }
 
     return bool(res);

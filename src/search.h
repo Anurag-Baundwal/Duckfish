@@ -120,6 +120,8 @@ struct Stack {
     int                         moveCount;
     bool                        ttPv;
     bool                        ttHit;
+    bool                        captureToAttacked;
+    bool                        kingAttacked;  // Soft or hard threat on our king
     bool                        followPV;
     int                         cutoffCnt;
     int                         reduction;
@@ -345,7 +347,7 @@ class Worker {
 
     TTMoveHistory    ttMoveHistory;
     SharedHistories& sharedHistory;
-    ContinuationHistory (&continuationHistory)[2];
+    ContinuationHistory (&continuationHistory)[2][2];
 
    private:
     bool iterative_deepening();

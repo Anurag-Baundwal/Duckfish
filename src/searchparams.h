@@ -43,6 +43,7 @@ constexpr int LmrCutoffCnt       = 264;
 constexpr int LmrCutoffCnt2      = 1095;
 constexpr int LmrCutoffAllNode   = 1138;
 constexpr int LmrTtMove          = 2179;
+constexpr int LmrCheck           = 1024;
 constexpr int LmrStatScoreDiv    = 439;
 constexpr int LmrStatMain        = 2252;
 constexpr int LmrStatCont0       = 1126;
@@ -71,6 +72,8 @@ constexpr int ProbCutImproving   = 64;
 constexpr int SmallProbCutMargin = 425;
 constexpr int LmpBase            = 12;
 constexpr int LmpDepth           = 4096;
+constexpr int UmpBase            = 3994;
+constexpr int UmpDepth           = 1412;
 constexpr int DcBase             = 1536;
 constexpr int DcDepth            = 512;
 constexpr int DcImproving        = 1024;
@@ -105,6 +108,7 @@ constexpr int SeTripleBase      = 70;
 constexpr int SeTriplePv        = 279;
 constexpr int SeTripleNoCapture = 188;
 constexpr int SeTripleTtPv      = 81;
+constexpr int SeQuadMargin      = 250;  // added to the triple margin, quiet tt moves only
 
 // Aspiration windows and optimism
 constexpr int AspDelta          = 15;
