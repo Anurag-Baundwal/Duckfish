@@ -1377,6 +1377,12 @@ Value Search::Worker::search(
                 mp.skip_quiet_moves();
             }
 
+            // Unique move pruning: once enough different piece moves have been
+            // searched, skip quiet moves with a piece move not searched yet
+            if (!capture && !knownPieceMove
+                && searchedPieceMoveCount > (UmpBase + UmpDepth * depth * depth) / 1024)
+                continue;
+
             const int duckHist = duckHistory[us][move.to_sq()][move.duck_sq()];
 
             // Limit the number of duck squares tried per piece move: a few good
