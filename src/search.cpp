@@ -1447,9 +1447,10 @@ Value Search::Worker::search(
                 Value futilityValue = ss->staticEval + QuietFutDepth * lmrDepth
                                     + QuietFutAlpha * (ss->staticEval > alpha) + QuietFutBase;
 
-                // Futility pruning: parent node
+                // Futility pruning: parent node. Not under a hard threat, which
+                // is what being in check is in chess.
                 // (*Scaler): Generally, more frequent futility pruning scales well
-                if (lmrDepth < 12 && futilityValue <= alpha)
+                if (!inHardThreat && lmrDepth < 12 && futilityValue <= alpha)
                 {
                     if (bestValue <= futilityValue && !is_decisive(bestValue)
                         && !is_win(futilityValue))
