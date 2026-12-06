@@ -1399,8 +1399,11 @@ Value Search::Worker::search(
             // Duck count pruning. Once enough piece moves have been searched with
             // a duck square, later quiet moves with the same square most likely
             // do not do better. Not when our king is attacked: then every move
-            // has to use one of the few squares that block the attack.
-            if (!PvNode && !capture && checkLevel == NO_CHECK)
+            // has to use one of the few squares that block the attack. Only for
+            // piece moves already searched with another duck square: each piece
+            // move is tried with its best duck square first, and skipping that
+            // one would skip the piece move.
+            if (!PvNode && !capture && checkLevel == NO_CHECK && knownPieceMove)
             {
                 const int dsh = duckSquareHistory[us][move.duck_sq()];
                 const int threshold =
