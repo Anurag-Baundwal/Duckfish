@@ -1407,8 +1407,13 @@ Value Search::Worker::search(
                   (improving ? DcpImpBase + DcpImpDepth * depth : DcpBase + DcpDepth * depth)
                   + std::clamp((dsh + DcpHistOffset) * 1024 / DcpHistDiv, DcpHistMin, DcpHistMax);
 
+                // The skipped move does not count as tried: it would bring late
+                // move pruning closer and increase the reductions of later moves.
                 if (duckCounts[move.duck_sq()] >= threshold / 1024)
+                {
+                    ss->moveCount = --moveCount;
                     continue;
+                }
             }
 
             // Refutation pruning. If the same piece move has already failed low
