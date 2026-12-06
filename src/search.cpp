@@ -1396,21 +1396,6 @@ Value Search::Worker::search(
                 continue;
             }
 
-            // Duck count pruning. Once enough piece moves have been searched with
-            // a duck square, later quiet moves with the same square most likely
-            // do not do better. Not when our king is attacked: then every move
-            // has to use one of the few squares that block the attack.
-            if (!PvNode && !capture && checkLevel == NO_CHECK)
-            {
-                const int dsh = duckSquareHistory[us][move.duck_sq()];
-                const int threshold =
-                  (improving ? DcpImpBase + DcpImpDepth * depth : DcpBase + DcpDepth * depth)
-                  + std::clamp((dsh + DcpHistOffset) * 1024 / DcpHistDiv, DcpHistMin, DcpHistMax);
-
-                if (duckCounts[move.duck_sq()] >= threshold / 1024)
-                    continue;
-            }
-
             // Refutation pruning. If the same piece move has already failed low
             // with other duck squares, a new duck square which does not block
             // all of the replies that refuted them most likely does not help either.
@@ -1474,6 +1459,23 @@ Value Search::Worker::search(
                         && !is_win(futilityValue))
                         bestValue = futilityValue;
                     continue;
+                }
+
+                // Duck count pruning. Once enough piece moves have been searched
+                // with a duck square, later quiet moves with the same square most
+                // likely do not do better. Not when our king is attacked: then
+                // every move has to use one of the few squares that block the
+                // attack. After futility pruning, which also raises bestValue.
+                if (!PvNode && checkLevel == NO_CHECK)
+                {
+                    const int dsh = duckSquareHistory[us][move.duck_sq()];
+                    const int threshold =
+                      (improving ? DcpImpBase + DcpImpDepth * depth : DcpBase + DcpDepth * depth)
+                      + std::clamp((dsh + DcpHistOffset) * 1024 / DcpHistDiv, DcpHistMin,
+                                   DcpHistMax);
+
+                    if (duckCounts[move.duck_sq()] >= threshold / 1024)
+                        continue;
                 }
 
                 lmrDepth = std::max(lmrDepth, 0);
