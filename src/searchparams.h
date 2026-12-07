@@ -35,6 +35,7 @@ constexpr int LmrTtPvDecAlpha    = 885;
 constexpr int LmrTtPvDecDepth    = 816;
 constexpr int LmrTtPvDecCut      = 940;
 constexpr int LmrOffset          = 697;
+constexpr int LmrMoveCount       = 65;
 constexpr int LmrCorrDiv         = 26310;
 constexpr int LmrCutNode         = 4026;
 constexpr int LmrCutNoTtMove     = 933;

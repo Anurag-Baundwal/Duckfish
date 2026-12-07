@@ -1564,6 +1564,9 @@ Value Search::Worker::search(
         // Base reduction offset to compensate for other tweaks
         r += LmrOffset;
 
+        // Like Stockfish's moveCount term, but counting piece moves, not their
+        // duck squares
+        r -= pieceMoveCount * LmrMoveCount;
         r -= std::abs(correctionValue) / LmrCorrDiv;
 
         // Increase reduction for cut nodes
