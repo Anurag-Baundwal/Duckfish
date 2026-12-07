@@ -138,6 +138,70 @@ inline std::array<u8, 32> pack_pieces(const std::array<Piece, SQUARE_NB>& arr) {
     return p;
 }
 
+inline void swap_nibble(std::array<u8, 32>& p, Square s1, Square s2) {
+    int i1 = int(s1) & 31, sh1 = (int(s1) & 0x20) >> 3;
+    int i2 = int(s2) & 31, sh2 = (int(s2) & 0x20) >> 3;
+    int swap = ((p[i1] >> sh1) ^ (p[i2] >> sh2)) & 0xF;
+    p[i1] ^= swap << sh1;
+    p[i2] ^= swap << sh2;
+}
+
+// Implements Marcel van Kervinck's cuckoo algorithm to detect repetition of positions
+// for 3-fold repetition draws. The algorithm uses two hash tables with Zobrist hashes
+// to allow fast detection of recurring positions. For details see:
+// http://web.archive.org/web/20201107002606/https://marcelk.net/2013-04-06/paper/upcoming-rep-v2.pdf
+
+// First and second hash functions for indexing the cuckoo tables
+constexpr int H1(Key h) { return h & 0x1fff; }
+constexpr int H2(Key h) { return (h >> 16) & 0x1fff; }
+
+// constexpr-generated cuckoo tables with Zobrist hashes of valid reversible
+// piece moves (without the duck), and the moves themselves.
+struct CuckooTables {
+    std::array<Key, 8192>  keys;
+    std::array<Move, 8192> moves;
+    int                    count;
+};
+
+constexpr CuckooTables generate_cuckoo() {
+    std::array<Key, 8192>  c{};
+    std::array<Move, 8192> m{};
+    int                    count = 0;
+    for (Piece pc : Pieces)
+        for (Square s1 = SQ_A1; s1 <= SQ_H8; ++s1)
+            for (Square s2 = Square(s1 + 1); s2 <= SQ_H8; ++s2)
+                // only non-pawn moves are reversible relocations; note that
+                // PseudoAttacks puns slots 0-1 for the pawn-by-color attacks
+                if (type_of(pc) != PAWN && (PseudoAttacks[type_of(pc)][s1] & s2))
+                {
+                    Move move = Move(s1, s2);
+                    Key  key  = Zobrist::psq[pc][s1] ^ Zobrist::psq[pc][s2] ^ Zobrist::side;
+                    int  i    = H1(key);
+                    while (true)
+                    {
+                        swap_constexpr(c[i], key);
+                        swap_constexpr(m[i], move);
+                        if (move == Move::none())  // Arrived at empty slot?
+                            break;
+                        i = (i == H1(key)) ? H2(key) : H1(key);  // Push victim to alternative slot
+                    }
+                    count++;
+                }
+    return {c, m, count};
+}
+
+constexpr CuckooTables cuckooTables = generate_cuckoo();
+
+static_assert(cuckooTables.count == 3668, "cuckoo table insertion count must be stable");
+
+constexpr auto& cuckoo     = cuckooTables.keys;
+constexpr auto& cuckooMove = cuckooTables.moves;
+
+// The key of a position without the duck: the duck moves on every move
+inline Key duckless_key(const StateInfo* s) {
+    return s->duckSquare == SQ_NONE ? s->key : s->key ^ Zobrist::duck[s->duckSquare];
+}
+
 }  // namespace
 
 
@@ -1424,6 +1488,58 @@ bool Position::see_ge(Move m, int threshold) const {
     }
 
     return bool(res);
+}
+
+// Tests if the position has a move which draws by repetition. This function
+// accurately matches the outcome of is_draw() over all legal moves. In duck chess
+// the repeating move is a reversible piece move which puts the duck back on its
+// square of the earlier position, so the keys are compared without the duck, and
+// the duck must neither block the piece move nor be on that square already.
+bool Position::upcoming_repetition(int ply) const {
+
+    int end = std::min(st->rule50, st->pliesFromNull);
+
+    if (end < 3)
+        return false;
+
+    Key        originalKey = duckless_key(st);
+    StateInfo* stp         = st->previous;
+    Key        other       = originalKey ^ duckless_key(stp) ^ Zobrist::side;
+
+    for (int i = 3; i <= end; i += 2)
+    {
+        stp = stp->previous;
+        other ^= duckless_key(stp) ^ duckless_key(stp->previous) ^ Zobrist::side;
+        stp = stp->previous;
+
+        if (other != 0)
+            continue;
+
+        Key moveKey = originalKey ^ duckless_key(stp);
+
+        if (int j = H1(moveKey); cuckoo[j] == moveKey || (j = H2(moveKey), cuckoo[j] == moveKey))
+        {
+            Move   move = cuckooMove[j];
+            Square s1   = move.from_sq();
+            Square s2   = move.to_sq();
+
+            if (!((between_bb(s1, s2) ^ s2) & pieces()) && !(duck() & (square_bb(s1) | s2))
+                && stp->duckSquare != SQ_NONE && stp->duckSquare != st->duckSquare)
+            {
+                auto b = st->piecePlacement;
+                swap_nibble(b, s1, s2);
+
+                if (b == stp->piecePlacement)
+                {
+                    // For nodes before or at the root, check that the move is a
+                    // repetition rather than a move to the current position.
+                    if (ply > i || stp->repetition)
+                        return true;
+                }
+            }
+        }
+    }
+    return false;
 }
 
 // Tests whether the position is drawn by 50-move rule
