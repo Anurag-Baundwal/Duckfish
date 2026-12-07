@@ -1174,7 +1174,8 @@ Value Search::Worker::search(
         // Do not return unproven mate or TB scores
         if (nullValue >= beta && !is_win(nullValue))
         {
-            if (nmpMinPly || depth < 16)
+            // Inside a verification search, and at low depths, cut at once
+            if (nmpMinPly || depth < 4)
             {
                 ++ss->priorNMPFailHigh;
                 return nullValue;
@@ -1183,11 +1184,14 @@ Value Search::Worker::search(
             // Recursive verification is not allowed
             assert(!nmpMinPly);
 
-            // Do verification search at high depths, with null move pruning
-            // disabled until ply exceeds nmpMinPly.
-            nmpMinPly = ss->ply + 3 * (depth - R) / 4;
+            // Do verification search, with null move pruning disabled until ply
+            // exceeds nmpMinPly. At high depths as in Stockfish; below depth 16
+            // a search of half the depth, with null move pruning disabled at this
+            // ply only (WakWak's null move reduction).
+            const bool deep = depth >= 16;
+            nmpMinPly       = deep ? ss->ply + 3 * (depth - R) / 4 : ss->ply + 1;
 
-            Value v = search<NonPV>(pos, ss, beta - 1, beta, depth - R, false);
+            Value v = search<NonPV>(pos, ss, beta - 1, beta, deep ? depth - R : depth / 2, false);
 
             nmpMinPly = 0;
 
