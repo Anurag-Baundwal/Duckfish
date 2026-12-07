@@ -185,6 +185,7 @@ class MovePicker {
     void set_duck_reduction(bool b) { reduceDucks = b; }
     void skip_non_recaptures(Square prevSq);
     void set_duck_square_history(const DuckSquareHistory* dsh);
+    void set_pawn_history(const PawnHistoryEntry* ph) { pawnHistory = ph; }
 
    private:
     template<typename Pred>
@@ -199,6 +200,7 @@ class MovePicker {
     const CapturePieceToHistory* captureHistory;
     const PieceToHistory**       continuationHistory;
     const DuckHistory*           duckHistory;
+    const PawnHistoryEntry*      pawnHistory = nullptr;
     Move                         ttMove;
     Move                         secondMove = Move::none();
     LazyMoveList                 captures, quiets;

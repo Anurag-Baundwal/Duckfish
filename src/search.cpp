@@ -827,6 +827,7 @@ void Search::Worker::clear() {
     // Each thread clears its part of the dynamically-sized shared histories.
     // The constant-size continuation history is initialized by thread 0 of each NUMA node.
     sharedHistory.correctionHistory.clear_range(-5, numaThreadIdx, numaTotal);
+    sharedHistory.pawnHistory.clear_range(-1338, numaThreadIdx, numaTotal);
 
     if (numaThreadIdx == 0)
         for (StatsType c : {NoCaptures, Captures})
@@ -1133,6 +1134,9 @@ Value Search::Worker::search(
     {
         int evalDiff = std::clamp(-int((ss - 1)->staticEval + ss->staticEval), -189, 194) + 60;
         mainHistory[~us][((ss - 1)->currentMove).piece_move()] << evalDiff * HistEvalDiff;
+        if (!ttHit && type_of(pos.piece_on(prevSq)) != PAWN
+            && ((ss - 1)->currentMove).type_of() != PROMOTION)
+            sharedHistory.pawn_entry(pos)[pos.piece_on(prevSq)][prevSq] << evalDiff * 13;
     }
 
 
@@ -1275,6 +1279,7 @@ Value Search::Worker::search(
     MovePicker mp(pos, ttData.move ? ttData.move : hintMove, depth, &mainHistory, &lowPlyHistory,
                   &captureHistory, contHist, &duckHistory, ss->ply);
     mp.set_duck_square_history(&duckSquareHistory);
+    mp.set_pawn_history(&sharedHistory.pawn_entry(pos));
     if (ttData.move)
         mp.set_second_move(hintMove);
     if (ss->duckKiller != SQ_NONE)
@@ -1435,7 +1440,8 @@ Value Search::Worker::search(
             else if ((!ss->followPV || !PvNode))
             {
                 int history = (*contHist[0])[movedPiece][move.to_sq()]
-                            + (*contHist[1])[movedPiece][move.to_sq()];
+                            + (*contHist[1])[movedPiece][move.to_sq()]
+                            + sharedHistory.pawn_entry(pos)[movedPiece][move.to_sq()];
 
                 // Continuation history based pruning
                 if (history < -ContHistPrune * depth)
@@ -1885,6 +1891,9 @@ Value Search::Worker::search(
                                       scaledBonus * 263 / 16384);
 
         mainHistory[~us][((ss - 1)->currentMove).piece_move()] << scaledBonus * 215 / 32768;
+
+        if (type_of(pos.piece_on(prevSq)) != PAWN && ((ss - 1)->currentMove).type_of() != PROMOTION)
+            sharedHistory.pawn_entry(pos)[pos.piece_on(prevSq)][prevSq] << scaledBonus * 324 / 8192;
     }
 
     // Bonus for prior capture countermove that caused the fail low
@@ -2133,6 +2142,7 @@ Value Search::Worker::qsearch(Position& pos, Stack* ss, Value alpha, Value beta)
     MovePicker mp(pos, ttData.move, inHardThreat ? 1 : DEPTH_QS, &mainHistory, &lowPlyHistory,
                   &captureHistory, contHist, &duckHistory, ss->ply);
     mp.set_duck_square_history(&duckSquareHistory);
+    mp.set_pawn_history(&sharedHistory.pawn_entry(pos));
 
     // Step 5. Loop through all legal moves until no moves remain
     // or a beta cutoff occurs.
@@ -2457,6 +2467,9 @@ void update_quiet_histories(
         workerThread.lowPlyHistory[ss->ply][move.piece_move()] << bonus * 712 / 1024;
 
     update_continuation_histories(ss, pos.moved_piece(move), move.to_sq(), bonus * 750 / 1024);
+
+    workerThread.sharedHistory.pawn_entry(pos)[pos.moved_piece(move)][move.to_sq()]
+      << bonus * (bonus > -4 ? 1104 : 459) / 1024;
 }
 }
 

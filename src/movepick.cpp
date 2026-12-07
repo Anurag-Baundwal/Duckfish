@@ -377,6 +377,7 @@ void MovePicker::generate_and_score(LazyMoveList& list) {
     Move* last = generate_piece_moves<Type>(pos, pieceMoves);
 
     const auto* mainHist = Type == QUIETS ? &(*mainHistory)[us] : nullptr;
+    const auto* pawnHist = Type == QUIETS ? pawnHistory : nullptr;
     const auto* ch0      = Type == QUIETS ? continuationHistory[0] : nullptr;
     const auto* ch1      = Type == QUIETS ? continuationHistory[1] : nullptr;
     const auto* ch2      = Type == QUIETS ? continuationHistory[2] : nullptr;
@@ -433,6 +434,8 @@ void MovePicker::generate_and_score(LazyMoveList& list) {
         {
             // histories
             value = 2 * (*mainHist)[m.piece_move()];
+            if (pawnHist)
+                value += 2 * (*pawnHist)[pc][to];
             value += (*ch0)[pc][to];
             value += (*ch1)[pc][to];
             value += (*ch2)[pc][to];
