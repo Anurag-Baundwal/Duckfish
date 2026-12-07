@@ -116,6 +116,7 @@ constexpr int OptimismScoreDiv  = 85;
 // Correction history
 constexpr int CorrPawnWeight    = 13806;
 constexpr int CorrMinorWeight   = 9512;
+constexpr int CorrMajorWeight   = 9512;
 constexpr int CorrNonPawnWeight = 11615;
 constexpr int CorrContWeight    = 7885;
 constexpr int CorrCont6Weight   = 6307;

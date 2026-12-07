@@ -504,6 +504,7 @@ void Position::set_state() const {
 
     st->key               = 0;
     st->minorPieceKey     = 0;
+    st->majorPieceKey     = 0;
     st->nonPawnKey[WHITE] = st->nonPawnKey[BLACK] = 0;
     st->pawnKey                                   = Zobrist::noPawns;
     st->nonPawnMaterial[WHITE] = st->nonPawnMaterial[BLACK] = VALUE_ZERO;
@@ -528,6 +529,8 @@ void Position::set_state() const {
 
                 if (type_of(pc) <= BISHOP)
                     st->minorPieceKey ^= Zobrist::psq[pc][s];
+                else
+                    st->majorPieceKey ^= Zobrist::psq[pc][s];
             }
         }
     }
@@ -897,6 +900,7 @@ void Position::do_move(Move m, StateInfo& newSt, const SharedHistories* history)
 
         k ^= Zobrist::psq[captured][rfrom] ^ Zobrist::psq[captured][rto];
         st->nonPawnKey[us] ^= Zobrist::psq[captured][rfrom] ^ Zobrist::psq[captured][rto];
+        st->majorPieceKey ^= Zobrist::psq[captured][rfrom] ^ Zobrist::psq[captured][rto];
         captured = NO_PIECE;
     }
     else if (captured)
@@ -930,6 +934,8 @@ void Position::do_move(Move m, StateInfo& newSt, const SharedHistories* history)
 
             if (type_of(captured) <= BISHOP)
                 st->minorPieceKey ^= Zobrist::psq[captured][capsq];
+            else if (type_of(captured) <= QUEEN)
+                st->majorPieceKey ^= Zobrist::psq[captured][capsq];
         }
 
         dp.piece[1] = captured;
@@ -987,6 +993,8 @@ void Position::do_move(Move m, StateInfo& newSt, const SharedHistories* history)
 
             if (pt <= BISHOP)
                 st->minorPieceKey ^= Zobrist::psq[promotion][to];
+            else
+                st->majorPieceKey ^= Zobrist::psq[promotion][to];
 
             // Update material
             st->nonPawnMaterial[us] += PieceValue[promotion];
@@ -1012,6 +1020,8 @@ void Position::do_move(Move m, StateInfo& newSt, const SharedHistories* history)
 
         if (type_of(pc) <= BISHOP)
             st->minorPieceKey ^= Zobrist::psq[pc][from] ^ Zobrist::psq[pc][to];
+        else if (type_of(pc) <= QUEEN)
+            st->majorPieceKey ^= Zobrist::psq[pc][from] ^ Zobrist::psq[pc][to];
     }
 
     // Move the piece. The tricky Chess960 castling is handled earlier
@@ -1063,6 +1073,7 @@ void Position::do_move(Move m, StateInfo& newSt, const SharedHistories* history)
     {
         prefetch(&history->pawn_correction_entry(*this));
         prefetch(&history->minor_piece_correction_entry(*this));
+        prefetch(&history->major_piece_correction_entry(*this));
         prefetch(&history->nonpawn_correction_entry<WHITE>(*this));
         prefetch(&history->nonpawn_correction_entry<BLACK>(*this));
     }
