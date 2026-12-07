@@ -1521,7 +1521,7 @@ Value Search::Worker::search(
             {
                 ttMoveHistory << -421 - 110 * depth;
 
-                if (value > ss->staticEval)
+                if (!inHardThreat && value > ss->staticEval)
                 {
                     const int bonus =
                       std::clamp(int(value - ss->staticEval) * 664 / 1024,
@@ -1939,8 +1939,10 @@ Value Search::Worker::search(
     }
 
     // Adjust correction history if the best move is not a capture and
-    // the error direction matches whether we are above/below bounds.
-    if (!(bestMove && pos.capture(bestMove)) && (bestValue > ss->staticEval) == bool(bestMove))
+    // the error direction matches whether we are above/below bounds. Not under
+    // a hard threat, where the static evaluation is unreliable.
+    if (!inHardThreat && !(bestMove && pos.capture(bestMove))
+        && (bestValue > ss->staticEval) == bool(bestMove))
     {
         auto bonus =
           std::clamp(int(bestValue - ss->staticEval) * depth * (bestMove ? 12 : 18) / 128,
