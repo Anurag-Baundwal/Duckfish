@@ -237,7 +237,15 @@ Move LazyMoveList::pop() {
         e.ducks &= kept;
     }
 
-    if (e.ducks && !singleDuck)
+    bool nextDuck = e.ducks && !singleDuck;
+    if (nextDuck && twoDucks)
+    {
+        const u64 bit = u64(1) << (idx % 64);
+        nextDuck      = !(firstDone[idx / 64] & bit);
+        firstDone[idx / 64] |= bit;
+    }
+
+    if (nextDuck)
     {
         // Replace the top of the heap with the next duck square of the same piece move
         int          best;
@@ -403,13 +411,15 @@ void MovePicker::generate_and_score(LazyMoveList& list) {
     // Most duck placements of a piece move lead to similar positions. So after
     // the best duck square of a piece move, its other duck squares are tried
     // only after the best duck squares of the other piece moves (unless their
-    // piece move is much better). Quiescence search and ProbCut only use the
-    // best duck square of every capture.
+    // piece move is much better). ProbCut only uses the best duck square of
+    // every capture, quiescence search the best two.
     list.restPenalty = SearchParams::MpDuckRestPenalty;
-    list.singleDuck  = first_stage != GOOD_CAPTURE;
+    list.singleDuck  = first_stage == PROBCUT;
+    list.twoDucks    = first_stage == QSEARCH;
     // Dominated duck squares are skipped only where set_duck_reduction() allows
-    // it (and never at the root)
-    list.domPos = filterUnsafe && !list.singleDuck && reduceDucks ? &pos : nullptr;
+    // it (and never at the root or in quiescence search)
+    list.domPos =
+      filterUnsafe && first_stage == GOOD_CAPTURE && reduceDucks ? &pos : nullptr;
     [[maybe_unused]] usize numMoves = 0;
     const Bitboard         slowFrom = king_safe_slow_from(pos);
 

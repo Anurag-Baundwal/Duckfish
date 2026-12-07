@@ -94,6 +94,8 @@ class LazyMoveList {
         domPos       = nullptr;
         for (u64& d : domDone)
             d = 0;
+        for (u64& d : firstDone)
+            d = 0;
     }
 
     // Adds a piece move with the given score, the duck squares are added lazily
@@ -107,6 +109,8 @@ class LazyMoveList {
     int restPenalty = 0;
     // Only emit the best duck square of every piece move
     bool singleDuck = false;
+    // Only emit the best two duck squares of every piece move
+    bool twoDucks = false;
     // If set, dominated duck squares are skipped (see undominated_ducks())
     const Position* domPos = nullptr;
     void            make_heap();
@@ -145,7 +149,8 @@ class LazyMoveList {
 
     PieceMoveEntry* entries;
     u64*            heap;
-    u64             domDone[MaxEntries / 64];  // Entries already filtered for dominance
+    u64             domDone[MaxEntries / 64];    // Entries already filtered for dominance
+    u64             firstDone[MaxEntries / 64];  // Entries whose first duck square was emitted
     const i16*      duckHist;                  // Duck history of the side to move, [to][duck]
     const i16*      duckBias;                  // Per duck square score added to duckHist
     usize           size, count;               // Number of piece moves in the heap and in total

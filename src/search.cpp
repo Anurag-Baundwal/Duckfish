@@ -2134,6 +2134,11 @@ Value Search::Worker::qsearch(Position& pos, Stack* ss, Value alpha, Value beta)
                   &captureHistory, contHist, &duckHistory, ss->ply);
     mp.set_duck_square_history(&duckSquareHistory);
 
+    // The piece moves emitted so far: the second duck square of a capture does
+    // not count as a further move (under a hard threat every move counts)
+    u16 qsPieceMoves[64];
+    int qsPieceMoveCount = 0;
+
     // Step 5. Loop through all legal moves until no moves remain
     // or a beta cutoff occurs.
     while ((move = mp.next_move()) != Move::none())
@@ -2142,7 +2147,13 @@ Value Search::Worker::qsearch(Position& pos, Stack* ss, Value alpha, Value beta)
 
         capture = pos.capture_stage(move);
 
-        moveCount++;
+        if (inHardThreat
+            || find_u16(qsPieceMoves, qsPieceMoveCount, move.piece_move()) == qsPieceMoveCount)
+        {
+            moveCount++;
+            if (qsPieceMoveCount < 64)
+                qsPieceMoves[qsPieceMoveCount++] = move.piece_move();
+        }
 
         // Step 6. Pruning
         if (!is_loss(bestValue))
