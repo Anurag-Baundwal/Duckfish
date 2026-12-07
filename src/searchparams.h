@@ -168,6 +168,7 @@ constexpr int DuckPrevBonus       = 2000;
 // Time management (see timeman.cpp and iterative_deepening())
 constexpr int TmOptScale = 500;
 constexpr int TmMaxScale = 1000;
+constexpr int TmMaxOpt   = 2000;  // Maximum time at most this times the optimum / 1000
 constexpr int TmMaxFrac  = 8097;
 constexpr int TmMtg      = 50;
 constexpr int TmFeBase   = 1148;

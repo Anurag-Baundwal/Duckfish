@@ -166,7 +166,8 @@ void TimeManagement::init(Search::LimitsType& limits,
     optimumTime          = TimePoint(std::max(1.0, optScale * timeLeft));
     const double maxFrac = SearchParams::TmMaxFrac / 10000.0;
     const double maxLimit =
-      std::min(maxFrac * limits.time[us] - moveOverhead, maxScale * optimumTime);
+      std::min({maxFrac * limits.time[us] - moveOverhead, maxScale * optimumTime,
+                SearchParams::TmMaxOpt / 1000.0 * optimumTime});
     maximumTime = TimePoint(std::max(double(optimumTime), maxLimit));
 
     if (options["Ponder"])
