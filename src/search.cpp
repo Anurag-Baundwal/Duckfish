@@ -1202,9 +1202,10 @@ Value Search::Worker::search(
     improving |= ss->staticEval >= beta;
 
     // Step 11. Internal iterative reductions
-    // At sufficient depth, reduce depth for PV/Cut nodes without a TTMove.
+    // At sufficient depth, reduce depth for PV/Cut nodes without a TTMove. Not
+    // under a hard threat, where Stockfish's in-check nodes skip it too.
     // (*Scaler) Making IIR more aggressive scales poorly.
-    if (!ss->followPV && !allNode && depth >= 6 && !ttData.move)
+    if (!ss->followPV && !allNode && !inHardThreat && depth >= 6 && !ttData.move)
         depth--;
 
     // Step 12. ProbCut
