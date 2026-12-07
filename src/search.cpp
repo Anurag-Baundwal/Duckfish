@@ -1437,9 +1437,11 @@ Value Search::Worker::search(
                 int history = (*contHist[0])[movedPiece][move.to_sq()]
                             + (*contHist[1])[movedPiece][move.to_sq()];
 
-                // Continuation history based pruning
+                // Continuation history based pruning. The quiet moves are ordered
+                // by their history, so the later ones are skipped as well.
                 if (history < -ContHistPrune * depth)
                 {
+                    mp.skip_quiet_moves();
                     continue;
                 }
 
@@ -1451,13 +1453,15 @@ Value Search::Worker::search(
                 Value futilityValue = ss->staticEval + QuietFutDepth * lmrDepth
                                     + QuietFutAlpha * (ss->staticEval > alpha) + QuietFutBase;
 
-                // Futility pruning: parent node
+                // Futility pruning: parent node. The later quiet moves, with lower
+                // histories, are skipped as well.
                 // (*Scaler): Generally, more frequent futility pruning scales well
                 if (lmrDepth < 12 && futilityValue <= alpha)
                 {
                     if (bestValue <= futilityValue && !is_decisive(bestValue)
                         && !is_win(futilityValue))
                         bestValue = futilityValue;
+                    mp.skip_quiet_moves();
                     continue;
                 }
 
