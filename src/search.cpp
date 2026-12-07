@@ -1589,7 +1589,8 @@ Value Search::Worker::search(
         else
             ss->statScore = (LmrStatMain * mainHistory[us][move.piece_move()]
                              + LmrStatCont0 * (*contHist[0])[movedPiece][move.to_sq()]
-                             + LmrStatCont1 * (*contHist[1])[movedPiece][move.to_sq()])
+                             + LmrStatCont1 * (*contHist[1])[movedPiece][move.to_sq()]
+                             + LmrStatDuck * duckSquareHistory[us][move.duck_sq()])
                           / 1024;
 
         // Decrease/increase reduction for moves with a good/bad history

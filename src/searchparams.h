@@ -47,6 +47,7 @@ constexpr int LmrStatScoreDiv    = 439;
 constexpr int LmrStatMain        = 2252;
 constexpr int LmrStatCont0       = 1126;
 constexpr int LmrStatCont1       = 1093;
+constexpr int LmrStatDuck        = 1953;
 constexpr int LmrStatCapture     = 873;
 constexpr int LmrAllNode         = 276;
 constexpr int LmrDeeperMargin    = 53;
