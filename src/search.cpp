@@ -1381,7 +1381,9 @@ Value Search::Worker::search(
                 mp.skip_quiet_moves();
             }
 
-            const int duckHist = duckHistory[us][move.to_sq()][move.duck_sq()];
+            // The duck square's history, both parts as the move picker orders by
+            const int duckHist = duckHistory[us][move.to_sq()][move.duck_sq()]
+                               + duckSquareHistory[us][move.duck_sq()] * MpDuckSqHist / 1024;
 
             // Limit the number of duck squares tried per piece move: a few good
             // duck squares are usually enough to know whether a piece move works.
