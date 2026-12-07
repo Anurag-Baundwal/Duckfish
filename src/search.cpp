@@ -206,8 +206,8 @@ Value value_to_tt(Value v, int ply);
 // Bucket of the rule50 counter which determines the key of the position after
 // a reversible move (see Position::adjust_key50)
 u8 duck_free_rule50(const Position& pos) {
-    const int r = pos.rule50_count();
-    return u8(r < 13 ? 0 : std::min(255, (r - 13) / 8 + 1));
+    const int r50 = pos.rule50_count() + 1;
+    return u8(r50 < 9 ? 0 : std::min(255, r50 / 9));
 }
 Value value_from_tt(Value v, int ply, int r50c);
 void  update_continuation_histories(Stack* ss, Piece pc, Square to, int bonus);

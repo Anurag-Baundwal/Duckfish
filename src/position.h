@@ -343,9 +343,12 @@ inline Bitboard Position::threats_by(PieceType pt) const {
 
 inline Key Position::key() const { return adjust_key50(st->key); }
 
+// The key changes with the rule50 counter in steps of 9 plies, the buckets of the
+// rule50 rows of the network, so that a TT eval never comes from another bucket
 template<bool AfterMove>
 inline Key Position::adjust_key50(Key k) const {
-    return st->rule50 < 14 - AfterMove ? k : k ^ make_key((st->rule50 - (14 - AfterMove)) / 8);
+    const int r50 = st->rule50 + AfterMove;
+    return r50 < 9 ? k : k ^ make_key(r50 / 9);
 }
 
 inline Key Position::pawn_key() const { return st->pawnKey; }
