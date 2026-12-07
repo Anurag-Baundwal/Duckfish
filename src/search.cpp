@@ -1558,7 +1558,8 @@ Value Search::Worker::search(
 
         // Decrease reduction for PvNodes (*Scaler)
         if (ss->ttPv)
-            r -= LmrTtPvDec + PvNode * LmrTtPvDecPv + (ttData.value > alpha) * LmrTtPvDecAlpha
+            r -= LmrTtPvDec + PvNode * LmrTtPvDecPv
+               + (is_valid(ttData.value) && ttData.value > alpha) * LmrTtPvDecAlpha
                + (ttData.depth >= depth) * (LmrTtPvDecDepth + cutNode * LmrTtPvDecCut);
 
         // Base reduction offset to compensate for other tweaks
