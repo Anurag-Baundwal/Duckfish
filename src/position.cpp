@@ -1268,6 +1268,14 @@ void Position::do_null_move(StateInfo& newSt) {
 
     st->key ^= Zobrist::side;
 
+    // The duck is taken off the board: the opponent may use its square, and is
+    // not blocked by it
+    if (st->duckSquare != SQ_NONE)
+    {
+        st->key ^= Zobrist::duck[st->duckSquare];
+        place_duck(SQ_NONE);
+    }
+
     st->pliesFromNull = 0;
 
     st->capturedPiece = NO_PIECE;
@@ -1284,6 +1292,8 @@ void Position::do_null_move(StateInfo& newSt) {
 
 // Must be used to undo a "null move"
 void Position::undo_null_move() {
+
+    place_duck(st->previous->duckSquare);
 
     st         = st->previous;
     sideToMove = ~sideToMove;
