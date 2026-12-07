@@ -58,8 +58,14 @@ constexpr int LmrHistDiv         = 3000;
 
 // Pruning
 constexpr int RazorMargin        = 358;
-constexpr int RfpMargin          = 110;
-constexpr int RfpImproving       = 32;
+constexpr int RfpMultBase        = 76;  // Stockfish's 45, 4, 85, 20 scaled by 110 / 65
+constexpr int RfpMultDepth       = 7;
+constexpr int RfpMultMax         = 144;
+constexpr int RfpNoTtHit         = 34;
+constexpr int RfpImproving       = 2789;
+constexpr int RfpOppWorsening    = 335;
+constexpr int RfpCorrDiv         = 117400;
+constexpr int RfpBetaWeight      = 661;
 constexpr int NmpMargin          = 403;
 constexpr int NmpDepth           = 12;
 constexpr int NmpImproving       = 47;

@@ -1143,13 +1143,21 @@ Value Search::Worker::search(
         return qsearch<NonPV>(pos, ss, alpha, beta);
     }
 
-    // Step 9. Futility pruning: child node. The margins are for the
-    // evaluation with the NNUE network.
-    if (!ss->ttPv && !inHardThreat && !excludedMove && !seekMate && depth < 10
-        && eval - (RfpMargin * depth - RfpImproving * improving) >= beta
+    // Step 9. Futility pruning: child node. Stockfish's form, with its margins
+    // scaled to the evaluation with the NNUE network.
+    if (!ss->ttPv && !inHardThreat && !excludedMove && !seekMate && depth < 19 && eval >= beta
         && (!ttData.move || ttCapture) && !is_loss(beta) && !is_win(eval))
     {
-        return beta + (eval - beta) / 3;
+        int futilityMult = std::min(RfpMultBase + RfpMultDepth * depth, RfpMultMax);
+        futilityMult -= RfpNoTtHit * !ss->ttHit;
+
+        const int futilityMargin =
+          futilityMult * depth
+          - (RfpImproving * improving + RfpOppWorsening * opponentWorsening) * futilityMult / 1024
+          + std::abs(correctionValue) / RfpCorrDiv;
+
+        if (eval - futilityMargin >= beta)
+            return (RfpBetaWeight * beta + (1024 - RfpBetaWeight) * eval) / 1024;
     }
 
     // Step 10. Null move search with verification search
