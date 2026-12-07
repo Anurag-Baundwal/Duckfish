@@ -596,12 +596,12 @@ void MovePicker::skip_piece_move(Move m) {
         quiets.filter(pred);
 }
 
-// Discards the remaining captures except recaptures on prevSq and promotions.
+// Discards the remaining captures except recaptures on prevSq.
 // Used by qsearch() once it would prune all other moves anyway, which avoids
 // emitting all these captures with every duck square one by one.
 void MovePicker::skip_non_recaptures(Square prevSq) {
     assert(stage == QSEARCH);
-    captures.filter([prevSq](Move m) { return m.to_sq() == prevSq || m.type_of() == PROMOTION; });
+    captures.filter([prevSq](Move m) { return m.to_sq() == prevSq; });
 }
 
 // Adds the duck square history of the side to move to the duck ordering

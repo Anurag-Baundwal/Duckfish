@@ -2148,12 +2148,12 @@ Value Search::Worker::qsearch(Position& pos, Stack* ss, Value alpha, Value beta)
         if (!is_loss(bestValue))
         {
             // Futility pruning and moveCount pruning
-            if (move.to_sq() != prevSq && !is_loss(futilityBase) && move.type_of() != PROMOTION)
+            if (move.to_sq() != prevSq && !is_loss(futilityBase))
             {
                 if (moveCount > 2)
                 {
-                    // All further moves except recaptures and promotions are
-                    // pruned here as well, as bestValue can only increase.
+                    // All further moves except recaptures are pruned here as
+                    // well, as bestValue can only increase.
                     mp.skip_non_recaptures(prevSq);
                     continue;
                 }
