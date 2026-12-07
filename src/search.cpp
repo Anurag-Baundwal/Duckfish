@@ -2052,7 +2052,7 @@ Value Search::Worker::qsearch(Position& pos, Stack* ss, Value alpha, Value beta)
 
     // Without a parry against a hard king threat we lose, so we cannot stand
     // pat and search all parrying moves instead (like check evasions in chess).
-    const bool inHardThreat = hard_threat(pos, king_threats(pos));
+    const bool inHardThreat = pos.check_level() == HARD_CHECK;
 
     // Step 3. Transposition table lookup
     posKey                         = pos.key();
