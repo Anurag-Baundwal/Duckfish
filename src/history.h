@@ -117,12 +117,18 @@ struct DynStats {
     LargePagePtr<T[]> data;
 };
 
+// Threat bucket of a move for the ButterflyHistory: whether its from and to
+// squares are attacked by the opponent
+inline int threat_bucket(Bitboard threats, Move m) {
+    return 2 * bool(threats & m.from_sq()) + bool(threats & m.to_sq());
+}
+
 // ButterflyHistory records how often quiet moves have been successful or unsuccessful
 // during the current search, and is used for reduction and move ordering decisions.
 // It uses 2 tables (one for each color) indexed by the move's piece part (the
 // lower 16 bits, i.e. from and to squares and move type, ignoring the duck),
 // see https://www.chessprogramming.org/Butterfly_Boards
-using ButterflyHistory = Stats<i16, 7183, COLOR_NB, UINT_16_HISTORY_SIZE>;
+using ButterflyHistory = Stats<i16, 7183, COLOR_NB, 4, UINT_16_HISTORY_SIZE>;
 
 // LowPlyHistory is addressed by ply and move's from and to squares, used
 // to improve move ordering near the root

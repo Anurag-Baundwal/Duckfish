@@ -125,7 +125,8 @@ struct Stack {
     int                         reduction;
     int                         priorNMPFailHigh;
     Square                      duckKiller;
-    Move                        reply;  // Best move or TT move found at this node
+    Move                        reply;         // Best move or TT move found at this node
+    int                         threatBucket;  // Of currentMove, if quiet (see threat_bucket())
 };
 
 

@@ -444,8 +444,9 @@ bool Search::Worker::iterative_deepening() {
     lowPlyHistory.fill(102);
 
     for (Color c : {WHITE, BLACK})
-        for (int i = 0; i < UINT_16_HISTORY_SIZE; i++)
-            mainHistory[c][i] = mainHistory[c][i] * 729 / 1024;
+        for (int b = 0; b < 4; b++)
+            for (int i = 0; i < UINT_16_HISTORY_SIZE; i++)
+                mainHistory[c][b][i] = mainHistory[c][b][i] * 729 / 1024;
 
     // Iterative deepening loop until requested to stop or the target depth is reached
     while (rootDepth + 1 < MAX_PLY && !threads.stop
@@ -793,6 +794,9 @@ void Search::Worker::do_move(
 
     const Piece movedPiece = pos.moved_piece(move);
 
+    if (ss != nullptr && !capture)
+        ss->threatBucket = threat_bucket(pos.threats_by(ALL_PIECES), move);
+
     pos.do_move(move, st, &sharedHistory);
 
     if (ss != nullptr)
@@ -1132,7 +1136,8 @@ Value Search::Worker::search(
     if (((ss - 1)->currentMove).is_ok() && !priorCapture)
     {
         int evalDiff = std::clamp(-int((ss - 1)->staticEval + ss->staticEval), -189, 194) + 60;
-        mainHistory[~us][((ss - 1)->currentMove).piece_move()] << evalDiff * HistEvalDiff;
+        mainHistory[~us][(ss - 1)->threatBucket][((ss - 1)->currentMove).piece_move()]
+          << evalDiff * HistEvalDiff;
     }
 
 
@@ -1443,7 +1448,10 @@ Value Search::Worker::search(
                     continue;
                 }
 
-                history += LmrMainHist * mainHistory[us][move.piece_move()] / 32;
+                history += LmrMainHist
+                         * mainHistory[us][threat_bucket(pos.threats_by(ALL_PIECES), move)]
+                                      [move.piece_move()]
+                         / 32;
 
                 // (*Scaler): Generally, lower divisors scale well
                 lmrDepth += history / lmr_divisor(depth);
@@ -1587,7 +1595,7 @@ Value Search::Worker::search(
             ss->statScore = LmrStatCapture * int(PieceValue[pos.captured_piece()]) / 128
                           + captureHistory[movedPiece][move.to_sq()][type_of(pos.captured_piece())];
         else
-            ss->statScore = (LmrStatMain * mainHistory[us][move.piece_move()]
+            ss->statScore = (LmrStatMain * mainHistory[us][ss->threatBucket][move.piece_move()]
                              + LmrStatCont0 * (*contHist[0])[movedPiece][move.to_sq()]
                              + LmrStatCont1 * (*contHist[1])[movedPiece][move.to_sq()])
                           / 1024;
@@ -1884,7 +1892,8 @@ Value Search::Worker::search(
         update_continuation_histories(ss - 1, pos.piece_on(prevSq), prevSq,
                                       scaledBonus * 263 / 16384);
 
-        mainHistory[~us][((ss - 1)->currentMove).piece_move()] << scaledBonus * 215 / 32768;
+        mainHistory[~us][(ss - 1)->threatBucket][((ss - 1)->currentMove).piece_move()]
+          << scaledBonus * 215 / 32768;
     }
 
     // Bonus for prior capture countermove that caused the fail low
@@ -2450,7 +2459,7 @@ void update_quiet_histories(
   const Position& pos, Stack* ss, Search::Worker& workerThread, Move move, int bonus) {
 
     Color us = pos.side_to_move();
-    workerThread.mainHistory[us][move.piece_move()]
+    workerThread.mainHistory[us][threat_bucket(pos.threats_by(ALL_PIECES), move)][move.piece_move()]
       << bonus;  // Untuned to prevent duplicate effort
 
     if (ss->ply < LOW_PLY_HISTORY_SIZE)
