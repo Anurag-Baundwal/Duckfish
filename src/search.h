@@ -156,6 +156,7 @@ struct RootMove {
     bool        inexactLower     = false;  // By default root scores are exact, unless flagged as a
     bool        inexactUpper     = false;  // one-sided bound here. See also `enum Bound` in types.h
     bool        previousScoreExact = false;
+    bool        searched           = false;  // Reached by the last root search
     int         selDepth           = 0;
     int         tbRank             = 0;  // Unused in duck chess (always zero)
     RootPVMoves pv, previousPV;
@@ -387,6 +388,7 @@ class Worker {
     RelaxedAtomic<u64> nodes, bestMoveChanges;
     int                selDepth, nmpMinPly;
     int                rootRefut;  // RootRefut, 0 if MultiPV > 1
+    bool               rootPrune;  // Duck square limit at the root (MultiPV 1 only)
 
     Value optimism[COLOR_NB];
 

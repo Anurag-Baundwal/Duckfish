@@ -440,6 +440,7 @@ bool Search::Worker::iterative_deepening() {
     bool uciPvSent          = false;
 
     rootRefut = multiPV == 1 ? RootRefut : 0;
+    rootPrune = multiPV == 1;
 
     lowPlyHistory.fill(102);
 
@@ -515,7 +516,20 @@ bool Search::Worker::iterative_deepening() {
                 // effective increment for every four searchAgain steps (see issue #2717).
                 Depth adjustedDepth = std::max(1, rootDepth - failedHighCnt - failHighRecovery
                                                     - 3 * (searchAgainCounter + 1) / 4);
-                bestValue           = search<Root>(rootPos, ss, alpha, beta, adjustedDepth, false);
+                for (auto rm = rootMoves.begin() + pvIdx; rm != rootMoves.begin() + pvLast; ++rm)
+                    rm->searched = false;
+
+                bestValue = search<Root>(rootPos, ss, alpha, beta, adjustedDepth, false);
+
+                // The root moves that the search pruned would keep their scores
+                // from an earlier search, which could sort them first. They get
+                // the lowest score, like the moves that fail low. After a stop,
+                // the moves not searched keep their old scores.
+                if (!threads.stop)
+                    for (auto rm = rootMoves.begin() + pvIdx; rm != rootMoves.begin() + pvLast;
+                         ++rm)
+                        if (!rm->searched)
+                            rm->score = -VALUE_INFINITE;
 
                 // Bring the best move to the front. It is critical that sorting
                 // is done with a stable algorithm because all the values but the
@@ -1369,6 +1383,26 @@ Value Search::Worker::search(
             continue;
         }
 
+        // Limit the number of duck squares tried per piece move: a few good
+        // duck squares are usually enough to know whether a piece move works.
+        // The limit grows with depth and is much larger for captures. Duck
+        // squares are emitted in order of their history, so once a duck
+        // square is skipped, the rest of the piece move is skipped as well.
+        const auto duckLimitReached = [&]() {
+            const int duckHist = duckHistory[us][move.to_sq()][move.duck_sq()];
+            return pmDucks
+                && pmDucks * 1024 >= DcBase + DcDepth * depth + DcImproving * improving
+                                       + DcCapture * capture + duckHist * DcHist / 1024;
+        };
+
+        // The duck square limit also applies at the root (with MultiPV 1), which has
+        // every piece move with every duck square.
+        if (rootNode && rootPrune && !is_loss(bestValue) && duckLimitReached())
+        {
+            mp.skip_piece_move(move);
+            continue;
+        }
+
         // Step 15. Pruning at shallow depths.
         // Depth conditions are important for mate finding.
         // Unlike in chess, this is also done in pawn endgames: zugzwang is rare in duck
@@ -1381,16 +1415,7 @@ Value Search::Worker::search(
                 mp.skip_quiet_moves();
             }
 
-            const int duckHist = duckHistory[us][move.to_sq()][move.duck_sq()];
-
-            // Limit the number of duck squares tried per piece move: a few good
-            // duck squares are usually enough to know whether a piece move works.
-            // The limit grows with depth and is much larger for captures. Duck
-            // squares are emitted in order of their history, so once a duck
-            // square is skipped, the rest of the piece move is skipped as well.
-            if (pmDucks
-                && pmDucks * 1024 >= DcBase + DcDepth * depth + DcImproving * improving
-                                       + DcCapture * capture + duckHist * DcHist / 1024)
+            if (duckLimitReached())
             {
                 mp.skip_piece_move(move);
                 continue;
@@ -1722,6 +1747,7 @@ Value Search::Worker::search(
             assert(root_move_index(move) < rootMoves.size());
             RootMove& rm = rootMoves[root_move_index(move)];
 
+            rm.searched = true;
             rm.effort += nodes - nodeCount;
 
             u64 N      = nodes - nodeCount;
