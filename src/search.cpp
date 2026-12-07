@@ -932,6 +932,7 @@ Value Search::Worker::search(
     // Exact: also a single slider that cannot be blocked (adjacent, or the only
     // blocking square is the duck's current square).
     const bool inHardThreat = pos.check_level() == HARD_CHECK;
+    ss->inHardThreat        = inHardThreat;
 
     Square prevSq  = ((ss - 1)->currentMove).is_ok() ? ((ss - 1)->currentMove).to_sq() : SQ_NONE;
     bestMove       = Move::none();
@@ -2053,6 +2054,7 @@ Value Search::Worker::qsearch(Position& pos, Stack* ss, Value alpha, Value beta)
     // Without a parry against a hard king threat we lose, so we cannot stand
     // pat and search all parrying moves instead (like check evasions in chess).
     const bool inHardThreat = hard_threat(pos, king_threats(pos));
+    ss->inHardThreat        = inHardThreat;
 
     // Step 3. Transposition table lookup
     posKey                         = pos.key();
@@ -2427,6 +2429,10 @@ void update_continuation_histories(Stack* ss, Piece pc, Square to, int bonus) {
 
     for (const auto [i, weight] : conthist_bonuses)
     {
+        // Only update the first 2 continuation histories under a hard threat
+        if (ss->inHardThreat && i > 2)
+            break;
+
         if (((ss - i)->currentMove).is_ok())
         {
             auto& historyEntry = (*(ss - i)->continuationHistory)[pc][to];
