@@ -932,6 +932,7 @@ Value Search::Worker::search(
     // Exact: also a single slider that cannot be blocked (adjacent, or the only
     // blocking square is the duck's current square).
     const bool inHardThreat = pos.check_level() == HARD_CHECK;
+    ss->inHardThreat        = inHardThreat;
 
     Square prevSq  = ((ss - 1)->currentMove).is_ok() ? ((ss - 1)->currentMove).to_sq() : SQ_NONE;
     bestMove       = Move::none();
@@ -1014,7 +1015,12 @@ Value Search::Worker::search(
     // Step 5. Static evaluation of the position
     Value unadjustedStaticEval = VALUE_NONE;
 
-    if (excludedMove)
+    // Under a hard threat the static evaluation means little, as in check in
+    // chess: like Stockfish in check, take the one of two plies ago instead,
+    // and leave it out of the histories and of futility pruning below.
+    if (inHardThreat)
+        ss->staticEval = eval = (ss - 2)->staticEval;
+    else if (excludedMove)
         unadjustedStaticEval = eval = ss->staticEval;
     else if (ss->ttHit)
     {
@@ -1129,7 +1135,8 @@ Value Search::Worker::search(
     }
 
     // Use static evaluation difference to improve quiet move ordering
-    if (((ss - 1)->currentMove).is_ok() && !priorCapture)
+    if (((ss - 1)->currentMove).is_ok() && !inHardThreat && !(ss - 1)->inHardThreat
+        && !priorCapture)
     {
         int evalDiff = std::clamp(-int((ss - 1)->staticEval + ss->staticEval), -189, 194) + 60;
         mainHistory[~us][((ss - 1)->currentMove).piece_move()] << evalDiff * HistEvalDiff;
@@ -1453,7 +1460,7 @@ Value Search::Worker::search(
 
                 // Futility pruning: parent node
                 // (*Scaler): Generally, more frequent futility pruning scales well
-                if (lmrDepth < 12 && futilityValue <= alpha)
+                if (!inHardThreat && lmrDepth < 12 && futilityValue <= alpha)
                 {
                     if (bestValue <= futilityValue && !is_decisive(bestValue)
                         && !is_win(futilityValue))
@@ -2053,6 +2060,7 @@ Value Search::Worker::qsearch(Position& pos, Stack* ss, Value alpha, Value beta)
     // Without a parry against a hard king threat we lose, so we cannot stand
     // pat and search all parrying moves instead (like check evasions in chess).
     const bool inHardThreat = hard_threat(pos, king_threats(pos));
+    ss->inHardThreat        = inHardThreat;
 
     // Step 3. Transposition table lookup
     posKey                         = pos.key();
