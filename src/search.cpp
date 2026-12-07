@@ -870,6 +870,7 @@ Value Search::Worker::search(
     Move  move, excludedMove, bestMove;
     Depth extension, newDepth;
     Value bestValue, value, eval, maxValue, probCutBeta;
+    Depth bestMoveDepth = 0;  // Depth implied by the search of the best move (Step 24)
     bool  improving, priorCapture, opponentWorsening;
     bool  capture, ttCapture;
     int   priorReduction;
@@ -1554,6 +1555,9 @@ Value Search::Worker::search(
         // Add extension to new depth
         newDepth += extension;
 
+        // The depth of this node implied by the last search of the move
+        Depth moveDepth = depth;
+
         // Step 18. Compute and apply late moves reductions/extensions (LMR)
 
         // Decrease reduction for PvNodes (*Scaler)
@@ -1619,6 +1623,7 @@ Value Search::Worker::search(
             ss->reduction = newDepth - d;
             value         = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, d, true);
             ss->reduction = 0;
+            moveDepth     = d + 1;
 
             // Do a full-depth search when reduced LMR search fails high
             // (*Scaler) Shallower searches here don't scale well
@@ -1635,6 +1640,7 @@ Value Search::Worker::search(
                 if (newDepth > d)
                 {
                     value = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, newDepth, !cutNode);
+                    moveDepth = newDepth + 1;
                 }
 
                 // Post LMR continuation history updates
@@ -1650,9 +1656,10 @@ Value Search::Worker::search(
                 r += LmrNoTtMoveFull;
 
             // If expected reduction is high, we reduce search depth here
-            value = -search<NonPV>(
-              pos, ss + 1, -(alpha + 1), -alpha,
-              newDepth - (r > LmrFullDepthR1) - (r > LmrFullDepthR2 && newDepth > 2), !cutNode);
+            const Depth d =
+              newDepth - (r > LmrFullDepthR1) - (r > LmrFullDepthR2 && newDepth > 2);
+            value     = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha, d, !cutNode);
+            moveDepth = d + 1;
         }
 
         // Step 20. For PV nodes only, do a full PV search on the first move
@@ -1671,7 +1678,8 @@ Value Search::Worker::search(
                     || ttData.depth > 1))
                 newDepth = std::max(newDepth, 1);
 
-            value = -search<PV>(pos, ss + 1, -beta, -alpha, newDepth, false);
+            value     = -search<PV>(pos, ss + 1, -beta, -alpha, newDepth, false);
+            moveDepth = newDepth + 1;
         }
 
         // Step 21. Undo move
@@ -1809,7 +1817,8 @@ Value Search::Worker::search(
 
             if (value + inc > alpha)
             {
-                bestMove = move;
+                bestMove      = move;
+                bestMoveDepth = std::max(moveDepth, 1);
 
                 // Update PV even in fail-high case
                 if (PvNode && !rootNode)
@@ -1912,7 +1921,10 @@ Value Search::Worker::search(
                        bestValue >= beta    ? BOUND_LOWER
                        : PvNode && bestMove ? BOUND_EXACT
                                             : BOUND_UPPER,
-                       moveCount != 0 ? depth : std::min(MAX_PLY - 1, depth + 6), bestMove,
+                       moveCount == 0 ? std::min(MAX_PLY - 1, depth + 6)
+                       : bestMove     ? std::min(MAX_PLY - 1, bestMoveDepth)
+                                      : depth,
+                       bestMove,
                        unadjustedStaticEval, tt.generation());
 
     if (bestMove)
