@@ -2144,11 +2144,16 @@ Value Search::Worker::qsearch(Position& pos, Stack* ss, Value alpha, Value beta)
 
         moveCount++;
 
+        // Captures after which the enemy king is under a hard threat are exempt
+        // from futility and moveCount pruning, like checks in Stockfish
+        const bool givesHardThreat = capture && pos.gives_check(move) == HARD_CHECK;
+
         // Step 6. Pruning
         if (!is_loss(bestValue))
         {
             // Futility pruning and moveCount pruning
-            if (move.to_sq() != prevSq && !is_loss(futilityBase) && move.type_of() != PROMOTION)
+            if (!givesHardThreat && move.to_sq() != prevSq && !is_loss(futilityBase)
+                && move.type_of() != PROMOTION)
             {
                 if (moveCount > 2)
                 {
