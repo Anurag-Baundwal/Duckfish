@@ -1162,7 +1162,8 @@ Value Search::Worker::search(
 
         // Null move dynamic reduction based on depth
         // Odd threads reduce one ply less
-        Depth R = NmpBaseR + depth / 3 + std::max((ss->staticEval - beta) / NmpEvalDiv, 0)
+        Depth R = NmpBaseR + depth / 3
+                + std::clamp((ss->staticEval - beta) / NmpEvalDiv, 0, ss->ply / 2)
                 - int(threadIdx & 1);
         R -= seekMate * R / 2;
         do_null_move(pos, st, ss);
