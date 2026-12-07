@@ -128,10 +128,11 @@ using ButterflyHistory = Stats<i16, 7183, COLOR_NB, UINT_16_HISTORY_SIZE>;
 // to improve move ordering near the root
 using LowPlyHistory = Stats<i16, 7183, LOW_PLY_HISTORY_SIZE, UINT_16_HISTORY_SIZE>;
 
-// DuckHistory is addressed by the side to move and a move's [to][duck] squares,
-// i.e. the duck placement relative to the destination of the moved piece. It is
-// used to order the different duck placements of the same piece move.
-using DuckHistory = Stats<i16, 7183, COLOR_NB, SQUARE_NB, SQUARE_NB>;
+// DuckHistory is addressed by the side to move, the moved piece type and a move's
+// [to][duck] squares, i.e. the duck placement relative to the destination of the
+// moved piece. It is used to order the different duck placements of the same
+// piece move.
+using DuckHistory = Stats<i16, 7183, COLOR_NB, PIECE_TYPE_NB, SQUARE_NB, SQUARE_NB>;
 
 // DuckSquareHistory is addressed by the side to move and the duck square alone,
 // independent of the piece move. It is added to DuckHistory when ordering the

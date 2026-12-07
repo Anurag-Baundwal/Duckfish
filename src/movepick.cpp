@@ -197,10 +197,9 @@ void LazyMoveList::make_heap() {
 
     for (usize i = 0; i < count; ++i)
     {
-        PieceMoveEntry& e  = entries[i];
-        const Square    to = e.move.to_sq();
+        PieceMoveEntry& e = entries[i];
         int             best;
-        const Square    duck = best_duck(duckHist + 64 * to, duckBias, e.ducks, best);
+        const Square    duck = best_duck(hist_row(e.move), duckBias, e.ducks, best);
 
         e.move  = e.move.with_duck(duck);
         heap[i] = key(i, e.value + best);
@@ -232,7 +231,7 @@ Move LazyMoveList::pop() {
         if (neutral && !(neutral & move.duck_sq()))
         {
             int best;
-            kept |= best_duck(duckHist + 64 * move.to_sq(), duckBias, neutral, best);
+            kept |= best_duck(hist_row(e.move), duckBias, neutral, best);
         }
         e.ducks &= kept;
     }
@@ -241,7 +240,7 @@ Move LazyMoveList::pop() {
     {
         // Replace the top of the heap with the next duck square of the same piece move
         int          best;
-        const Square duck = best_duck(duckHist + 64 * move.to_sq(), duckBias, e.ducks, best);
+        const Square duck = best_duck(hist_row(e.move), duckBias, e.ducks, best);
 
         e.move = move.with_duck(duck);
         sift_down(0, key(idx, e.value + best - restPenalty));
@@ -398,7 +397,8 @@ void MovePicker::generate_and_score(LazyMoveList& list) {
             duckBias[s] = i16(std::clamp(duckBias[s] + tbl[s], -32768, 32767));
         priorReady = true;
     }
-    list.init(entries, reinterpret_cast<const i16*>(&(*duckHistory)[us][0][0]), duckBias);
+    list.init(entries, reinterpret_cast<const i16*>(&(*duckHistory)[us][0][0][0]), duckBias,
+              &pos);
 
     // Most duck placements of a piece move lead to similar positions. So after
     // the best duck square of a piece move, its other duck squares are tried

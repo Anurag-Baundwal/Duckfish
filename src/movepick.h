@@ -86,9 +86,10 @@ static_assert(sizeof(PieceMoveEntry) == 2 * sizeof(ExtMove));
 // in descending order of their score, ties are broken by generation order.
 class LazyMoveList {
    public:
-    void init(PieceMoveEntry* e, const i16* dh, const i16* db) {
+    void init(PieceMoveEntry* e, const i16* dh, const i16* db, const Position* p) {
         entries  = e;
         duckHist = dh;
+        histPos  = p;
         duckBias = db;
         size = count = 0;
         domPos       = nullptr;
@@ -135,6 +136,11 @@ class LazyMoveList {
         return (u64(value + ValueBias) << 32) | u64(MaxEntries - idx);
     }
     static usize index(u64 k) { return MaxEntries - usize(k & 0xFFFFFFFF); }
+    // The duck history row of a piece move: its piece type and destination
+    const i16* hist_row(Move m) const {
+        return duckHist
+             + SQUARE_NB * (type_of(histPos->piece_on(m.from_sq())) * SQUARE_NB + m.to_sq());
+    }
 
     static constexpr usize MaxEntries = 2 * MAX_PIECE_MOVES;
     void                   sift_down(usize hole, u64 k);
@@ -146,7 +152,8 @@ class LazyMoveList {
     PieceMoveEntry* entries;
     u64*            heap;
     u64             domDone[MaxEntries / 64];  // Entries already filtered for dominance
-    const i16*      duckHist;                  // Duck history of the side to move, [to][duck]
+    const i16*      duckHist;                  // Duck history of the side to move, [pt][to][duck]
+    const Position* histPos;                   // Position of the moves, for their piece types
     const i16*      duckBias;                  // Per duck square score added to duckHist
     usize           size, count;               // Number of piece moves in the heap and in total
 };

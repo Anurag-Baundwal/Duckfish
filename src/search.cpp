@@ -997,7 +997,7 @@ Value Search::Worker::search(
                 while (ducks)
                 {
                     Square d = pop_lsb(ducks);
-                    int    v = duckHistory[us][to][d];
+                    int    v = duckHistory[us][type_of(pos.moved_piece(e.move))][to][d];
                     if (v > best)
                     {
                         best     = v;
@@ -1381,7 +1381,7 @@ Value Search::Worker::search(
                 mp.skip_quiet_moves();
             }
 
-            const int duckHist = duckHistory[us][move.to_sq()][move.duck_sq()];
+            const int duckHist = duckHistory[us][type_of(movedPiece)][move.to_sq()][move.duck_sq()];
 
             // Limit the number of duck squares tried per piece move: a few good
             // duck squares are usually enough to know whether a piece move works.
@@ -2441,7 +2441,9 @@ void update_continuation_histories(Stack* ss, Piece pc, Square to, int bonus) {
 
 // Updates the history of the duck placement of a move
 void update_duck_history(const Position& pos, Search::Worker& workerThread, Move move, int bonus) {
-    workerThread.duckHistory[pos.side_to_move()][move.to_sq()][move.duck_sq()] << bonus;
+    workerThread
+        .duckHistory[pos.side_to_move()][type_of(pos.moved_piece(move))][move.to_sq()][move.duck_sq()]
+      << bonus;
 }
 
 // Updates move sorting heuristics
