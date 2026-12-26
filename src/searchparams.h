@@ -43,6 +43,7 @@ constexpr int LmrCutoffCnt       = 264;
 constexpr int LmrCutoffCnt2      = 1095;
 constexpr int LmrCutoffAllNode   = 1138;
 constexpr int LmrTtMove          = 2179;
+constexpr int LmrCheck           = 1024;
 constexpr int LmrStatScoreDiv    = 439;
 constexpr int LmrStatMain        = 2252;
 constexpr int LmrStatCont0       = 1126;
@@ -105,6 +106,7 @@ constexpr int SeTripleBase      = 70;
 constexpr int SeTriplePv        = 279;
 constexpr int SeTripleNoCapture = 188;
 constexpr int SeTripleTtPv      = 81;
+constexpr int SeQuadMargin      = 250;  // added to the triple margin, quiet tt moves only
 
 // Aspiration windows and optimism
 constexpr int AspDelta          = 15;
@@ -116,6 +118,7 @@ constexpr int OptimismScoreDiv  = 85;
 // Correction history
 constexpr int CorrPawnWeight    = 13806;
 constexpr int CorrMinorWeight   = 9512;
+constexpr int CorrMajorWeight   = 9512;
 constexpr int CorrNonPawnWeight = 11615;
 constexpr int CorrContWeight    = 7885;
 constexpr int CorrCont6Weight   = 6307;

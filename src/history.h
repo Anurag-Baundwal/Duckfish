@@ -35,11 +35,14 @@
 
 namespace Stockfish {
 
+constexpr int PAWN_HISTORY_BASE_SIZE   = 8192;  // has to be a power of 2
 constexpr int UINT_16_HISTORY_SIZE     = std::numeric_limits<u16>::max() + 1;
 constexpr int CORRHIST_BASE_SIZE       = UINT_16_HISTORY_SIZE;
 constexpr int CORRECTION_HISTORY_LIMIT = 1024;
 constexpr int LOW_PLY_HISTORY_SIZE     = 5;
 
+static_assert((PAWN_HISTORY_BASE_SIZE & (PAWN_HISTORY_BASE_SIZE - 1)) == 0,
+              "PAWN_HISTORY_BASE_SIZE has to be a power of 2");
 
 static_assert((CORRHIST_BASE_SIZE & (CORRHIST_BASE_SIZE - 1)) == 0,
               "CORRHIST_BASE_SIZE has to be a power of 2");
@@ -117,29 +120,36 @@ struct DynStats {
     LargePagePtr<T[]> data;
 };
 
+// Threat bucket of a move for the ButterflyHistory: whether its from and to
+// squares are attacked by the opponent
+inline int threat_bucket(Bitboard threats, Move m) {
+    return 2 * bool(threats & m.from_sq()) + bool(threats & m.to_sq());
+}
+
 // ButterflyHistory records how often quiet moves have been successful or unsuccessful
 // during the current search, and is used for reduction and move ordering decisions.
 // It uses 2 tables (one for each color) indexed by the move's piece part (the
 // lower 16 bits, i.e. from and to squares and move type, ignoring the duck),
 // see https://www.chessprogramming.org/Butterfly_Boards
-using ButterflyHistory = Stats<i16, 7183, COLOR_NB, UINT_16_HISTORY_SIZE>;
+using ButterflyHistory = Stats<i16, 7183, COLOR_NB, 4, UINT_16_HISTORY_SIZE>;
 
 // LowPlyHistory is addressed by ply and move's from and to squares, used
 // to improve move ordering near the root
 using LowPlyHistory = Stats<i16, 7183, LOW_PLY_HISTORY_SIZE, UINT_16_HISTORY_SIZE>;
 
-// DuckHistory is addressed by the side to move and a move's [to][duck] squares,
-// i.e. the duck placement relative to the destination of the moved piece. It is
-// used to order the different duck placements of the same piece move.
-using DuckHistory = Stats<i16, 7183, COLOR_NB, SQUARE_NB, SQUARE_NB>;
+// DuckHistory is addressed by the side to move, the moved piece type and a move's
+// [to][duck] squares, i.e. the duck placement relative to the destination of the
+// moved piece. It is used to order the different duck placements of the same
+// piece move.
+using DuckHistory = Stats<i16, 7183, COLOR_NB, PIECE_TYPE_NB, SQUARE_NB, SQUARE_NB>;
 
 // DuckSquareHistory is addressed by the side to move and the duck square alone,
 // independent of the piece move. It is added to DuckHistory when ordering the
 // duck placements.
 using DuckSquareHistory = Stats<i16, 7183, COLOR_NB, SQUARE_NB>;
 
-// CapturePieceToHistory is addressed by a move's [piece][to][captured piece type]
-using CapturePieceToHistory = Stats<i16, 10692, PIECE_NB, SQUARE_NB, PIECE_TYPE_NB>;
+// CapturePieceToHistory is addressed by a move's [piece][to][attacked to][captured piece type]
+using CapturePieceToHistory = Stats<i16, 10692, PIECE_NB, SQUARE_NB, 2, PIECE_TYPE_NB>;
 
 // PieceToHistory is like ButterflyHistory but is addressed by a move's [piece][to]
 using PieceToHistory = AtomicStats<i16, 30000, PIECE_NB, SQUARE_NB>;
@@ -148,6 +158,10 @@ using PieceToHistory = AtomicStats<i16, 30000, PIECE_NB, SQUARE_NB>;
 // the current one given a previous one. The nested history table is based on
 // PieceToHistory instead of ButterflyBoards.
 using ContinuationHistory = MultiArray<PieceToHistory, PIECE_NB, SQUARE_NB>;
+
+// PawnHistory is addressed by the pawn structure and a move's [piece][to]
+using PawnHistoryEntry = AtomicStats<i16, 8192, PIECE_NB, SQUARE_NB>;
+using PawnHistory      = DynStats<PawnHistoryEntry, PAWN_HISTORY_BASE_SIZE>;
 
 
 // Correction histories record differences between the static evaluation of
@@ -163,12 +177,14 @@ template<typename T, int D>
 struct CorrectionBundle {
     StatsEntry<T, D, true> pawn;
     StatsEntry<T, D, true> minor;
+    StatsEntry<T, D, true> major;
     StatsEntry<T, D, true> nonPawnWhite;
     StatsEntry<T, D, true> nonPawnBlack;
 
     void operator=(T val) {
         pawn         = val;
         minor        = val;
+        major        = val;
         nonPawnWhite = val;
         nonPawnBlack = val;
     }
@@ -212,14 +228,23 @@ struct ContinuationHistoryBlock {
 struct SharedHistories {
     SharedHistories(usize threadCount) :
         correctionHistory(threadCount),
-        continuationHistoryBlock(make_unique_large_page<ContinuationHistoryBlock>()) {
+        continuationHistoryBlock(make_unique_large_page<ContinuationHistoryBlock>()),
+        pawnHistory(threadCount) {
         assert((threadCount & (threadCount - 1)) == 0 && threadCount != 0);
-        sizeMinus1 = correctionHistory.get_size() - 1;
+        sizeMinus1         = correctionHistory.get_size() - 1;
+        pawnHistSizeMinus1 = pawnHistory.get_size() - 1;
     }
 
     auto& continuationHistory() { return continuationHistoryBlock->table; }
 
     usize get_size() const { return sizeMinus1 + 1; }
+
+    auto& pawn_entry(const Position& pos) {
+        return pawnHistory[pos.pawn_key() & pawnHistSizeMinus1];
+    }
+    const auto& pawn_entry(const Position& pos) const {
+        return pawnHistory[pos.pawn_key() & pawnHistSizeMinus1];
+    }
 
     auto& pawn_correction_entry(const Position& pos) {
         return correctionHistory[pos.pawn_key() & sizeMinus1];
@@ -235,6 +260,13 @@ struct SharedHistories {
         return correctionHistory[pos.minor_piece_key() & sizeMinus1];
     }
 
+    auto& major_piece_correction_entry(const Position& pos) {
+        return correctionHistory[pos.major_piece_key() & sizeMinus1];
+    }
+    const auto& major_piece_correction_entry(const Position& pos) const {
+        return correctionHistory[pos.major_piece_key() & sizeMinus1];
+    }
+
     template<Color c>
     auto& nonpawn_correction_entry(const Position& pos) {
         return correctionHistory[pos.non_pawn_key(c) & sizeMinus1];
@@ -246,10 +278,11 @@ struct SharedHistories {
 
     UnifiedCorrectionHistory               correctionHistory;
     LargePagePtr<ContinuationHistoryBlock> continuationHistoryBlock;
+    PawnHistory                            pawnHistory;
 
 
    private:
-    usize sizeMinus1;
+    usize sizeMinus1, pawnHistSizeMinus1;
 };
 
 }  // namespace Stockfish

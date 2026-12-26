@@ -197,10 +197,9 @@ void LazyMoveList::make_heap() {
 
     for (usize i = 0; i < count; ++i)
     {
-        PieceMoveEntry& e  = entries[i];
-        const Square    to = e.move.to_sq();
+        PieceMoveEntry& e = entries[i];
         int             best;
-        const Square    duck = best_duck(duckHist + 64 * to, duckBias, e.ducks, best);
+        const Square    duck = best_duck(hist_row(e.move), duckBias, e.ducks, best);
 
         e.move  = e.move.with_duck(duck);
         heap[i] = key(i, e.value + best);
@@ -232,7 +231,7 @@ Move LazyMoveList::pop() {
         if (neutral && !(neutral & move.duck_sq()))
         {
             int best;
-            kept |= best_duck(duckHist + 64 * move.to_sq(), duckBias, neutral, best);
+            kept |= best_duck(hist_row(e.move), duckBias, neutral, best);
         }
         e.ducks &= kept;
     }
@@ -241,7 +240,7 @@ Move LazyMoveList::pop() {
     {
         // Replace the top of the heap with the next duck square of the same piece move
         int          best;
-        const Square duck = best_duck(duckHist + 64 * move.to_sq(), duckBias, e.ducks, best);
+        const Square duck = best_duck(hist_row(e.move), duckBias, e.ducks, best);
 
         e.move = move.with_duck(duck);
         sift_down(0, key(idx, e.value + best - restPenalty));
@@ -362,6 +361,9 @@ void MovePicker::generate_and_score(LazyMoveList& list) {
 
     const Color us = pos.side_to_move();
 
+    [[maybe_unused]] const Bitboard threats =
+      Type == CAPTURES ? pos.threats_by(ALL_PIECES) : Bitboard(0);
+
     [[maybe_unused]] Bitboard threatByLesser[KING + 1];
     if constexpr (Type == QUIETS)
     {
@@ -376,7 +378,9 @@ void MovePicker::generate_and_score(LazyMoveList& list) {
     Move  pieceMoves[MAX_PIECE_MOVES];
     Move* last = generate_piece_moves<Type>(pos, pieceMoves);
 
-    const auto* mainHist = Type == QUIETS ? &(*mainHistory)[us] : nullptr;
+    const auto*    mainHist   = Type == QUIETS ? &(*mainHistory)[us] : nullptr;
+    const Bitboard threatsAll = Type == QUIETS ? pos.threats_by(ALL_PIECES) : Bitboard(0);
+    const auto* pawnHist = Type == QUIETS ? pawnHistory : nullptr;
     const auto* ch0      = Type == QUIETS ? continuationHistory[0] : nullptr;
     const auto* ch1      = Type == QUIETS ? continuationHistory[1] : nullptr;
     const auto* ch2      = Type == QUIETS ? continuationHistory[2] : nullptr;
@@ -398,7 +402,8 @@ void MovePicker::generate_and_score(LazyMoveList& list) {
             duckBias[s] = i16(std::clamp(duckBias[s] + tbl[s], -32768, 32767));
         priorReady = true;
     }
-    list.init(entries, reinterpret_cast<const i16*>(&(*duckHistory)[us][0][0]), duckBias);
+    list.init(entries, reinterpret_cast<const i16*>(&(*duckHistory)[us][0][0][0]), duckBias,
+              &pos);
 
     // Most duck placements of a piece move lead to similar positions. So after
     // the best duck square of a piece move, its other duck squares are tried
@@ -426,13 +431,15 @@ void MovePicker::generate_and_score(LazyMoveList& list) {
         if constexpr (Type == CAPTURES)
             value = type_of(capturedPiece) == KING && m.type_of() != CASTLING
                     ? (1 << 28)  // Capturing the king wins the game
-                    : (*captureHistory)[pc][to][type_of(capturedPiece)]
+                    : (*captureHistory)[pc][to][bool(threats & to)][type_of(capturedPiece)]
                         + SearchParams::MpCapturePieceValue * PieceValue[capturedPiece];
 
         else  // Type == QUIETS
         {
             // histories
-            value = 2 * (*mainHist)[m.piece_move()];
+            value = 2 * (*mainHist)[threat_bucket(threatsAll, m)][m.piece_move()];
+            if (pawnHist)
+                value += 2 * (*pawnHist)[pc][to];
             value += (*ch0)[pc][to];
             value += (*ch1)[pc][to];
             value += (*ch2)[pc][to];
